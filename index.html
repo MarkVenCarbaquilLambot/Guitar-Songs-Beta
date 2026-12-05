@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121212">
+  <title>Guitar Songs Beta V1.1</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="appearance.js"></script>
+  <script defer src="chords.js"></script>
+  <script defer src="workbook.js"></script>
+  <script defer src="catalog-database.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="setlists.js"></script>
+  <script defer src="song-editor.js"></script>
+  <script defer src="music-tools.js"></script>
+  <script defer src="offline.js"></script>
+</head>
+<body>
+  <svg class="icon-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-tab-book" viewBox="0 0 24 24"><path d="M12 6v15M3 4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z"/><path d="M6 8h3m-3 4h3m6-4h3m-3 4h3"/></symbol>
+    <symbol id="icon-tab-tuner" viewBox="0 0 24 24"><path d="M8 3v7a4 4 0 0 0 8 0V3m-4 11v7m-3 0h6M4 5v4m16-4v4"/></symbol>
+    <symbol id="icon-tab-chords" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM10 3v18m4-18v18M5 9h14M5 15h14"/><circle cx="10" cy="6" r="1.4" fill="currentColor"/><circle cx="14" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="icon-tab-metronome" viewBox="0 0 24 24"><path d="M9 3h6l5 18H4L9 3Zm1 14h4m-2-3 7-9"/><path d="m16 7 3 2"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><path d="m9.5 3-.6 2.2-2 .9-2.1-.7-2 3.4 1.6 1.6v3.2l-1.6 1.6 2 3.4 2.1-.7 2 .9.6 2.2h5l.6-2.2 2-.9 2.1.7 2-3.4-1.6-1.6v-3.2l1.6-1.6-2-3.4-2.1.7-2-.9-.6-2.2Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m3 17 0 4 4-1L20 7l-4-4L3 17Zm10-11 4 4"/></symbol>
+    <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="icon-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 12h1"/></symbol>
+    <symbol id="icon-lyrics" viewBox="0 0 24 24"><path d="M4 4h13M4 9h16M4 14h10M4 19h16"/></symbol>
+    <symbol id="icon-youtube" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-player" viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2M3 14h4v6H5a2 2 0 0 1-2-2Zm18 0h-4v6h2a2 2 0 0 0 2-2Z"/></symbol>
+    <symbol id="icon-list-add" viewBox="0 0 24 24"><path d="M3 6h13M3 12h9M3 18h9m6-8v10m-5-5h10"/></symbol>
+    <symbol id="icon-list-view" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/></symbol>
+    <symbol id="icon-song-add" viewBox="0 0 24 24"><path d="M14 3H4v18h10M7 7h4m-4 4h4m-4 4h3m8-3v8m-4-4h8"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="icon-manual" viewBox="0 0 24 24"><path d="M12 5v15M3 4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z"/></symbol>
+    <symbol id="icon-donate" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.7-9.3-9.2C1.4 8 3.4 4.5 6.8 4.5c2 0 3.7 1.1 5.2 2.9 1.5-1.8 3.2-2.9 5.2-2.9 3.4 0 5.4 3.5 4.1 6.8-1.8 4.5-9.3 9.2-9.3 9.2Z"/></symbol>
+    <symbol id="icon-open" viewBox="0 0 24 24"><path d="M14 4h6v6M10 14 20 4M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="icon-speaker" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  </svg>
+  <header class="site-header">
+    <div class="shell header-inner"><span class="brand-mark" aria-hidden="true">♫</span><span>Guitar Songs</span><div class="header-actions"><button id="open-donate" class="icon-button" type="button" aria-label="Donate &amp; Download App" title="Donate &amp; Download App" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-donate"/></svg></button><button id="open-manual" class="icon-button" type="button" aria-label="User manual" title="User manual" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-manual"/></svg></button><button id="theme" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-settings"/></svg></button></div></div>
+  </header>
+  <main class="shell">
+    <div id="book-page">
+    <section id="library">
+      <div class="library-hero"><div class="library-heading"><h1>Songbook</h1></div>
+      <div class="search-bar">
+        <input id="search" type="search" aria-label="Search by song title or artist" placeholder="Search by song title or artist" autocomplete="off">
+      </div>
+      <div class="song-filters" role="group" aria-label="Browse the songbook">
+        <div class="setlist-search"><button id="guest-setlists" class="icon-button" type="button" aria-label="My Set List" title="My Set List" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-list-view"/></svg></button>
+          <label class="lyrics-switch"><input id="search-lyrics" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span>Search by lyrics</label></div>
+      </div>
+
+      </div>
+      <p id="offline-status" class="muted" role="status">Preparing offline copy…</p>
+      <p id="status" role="status"></p>
+      <ul id="results" class="song-list" aria-label="Songs"></ul>
+      <nav id="catalog-pagination" aria-label="Catalog pages" hidden>
+        <button id="catalog-previous" type="button">Previous</button>
+        <output id="catalog-page"></output>
+        <button id="catalog-next" type="button">Next</button>
+      </nav>
+    </section>
+    <section id="song" hidden>
+      <button id="back" class="back" type="button">← Songbook</button>
+      <div id="song-search-area" class="search-bar">
+        <input id="song-search" type="search" aria-label="Search for another song by title or artist" placeholder="Search for another song" autocomplete="off" aria-controls="song-search-results">
+        <ul id="song-search-results" class="song-list" aria-label="Matching songs" hidden></ul>
+      </div>
+      <h1 id="title" tabindex="-1"></h1>
+      <p id="artist" class="artist"></p>
+      <p class="original-key muted">Original key <strong id="original-key"></strong></p>
+      <div class="song-actions">
+        <button id="edit-song" class="icon-button" aria-label="Edit Song" title="Edit Song" type="button" disabled><svg aria-hidden="true"><use href="#icon-edit"/></svg></button>
+        <button id="delete-song" class="icon-button" aria-label="Delete Song" title="Delete Song" type="button" disabled><svg aria-hidden="true"><use href="#icon-delete"/></svg></button>
+        <button id="song-print" class="icon-button" type="button" aria-label="Print song" title="Print song"><svg aria-hidden="true"><use href="#icon-print"/></svg></button>
+        <button id="song-lyrics" class="icon-button" type="button" aria-label="Lyrics only" aria-pressed="false" title="Lyrics only"><svg aria-hidden="true"><use href="#icon-lyrics"/></svg></button>
+        <button id="song-add-setlist" class="icon-button" type="button" aria-label="Add to set list" title="Add to set list" aria-expanded="false" aria-controls="song-setlist-picker"><svg aria-hidden="true"><use href="#icon-list-add"/></svg></button>
+        <button id="song-view-setlist" class="icon-button" type="button" aria-label="View My Set List" title="View My Set List" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-list-view"/></svg></button>
+        <a id="youtube-link" class="icon-button" aria-label="Watch on YouTube" title="Watch on YouTube" rel="noopener noreferrer" hidden><svg aria-hidden="true"><use href="#icon-youtube"/></svg></a>
+        <button id="youtube-load" class="icon-button" type="button" aria-label="Open YouTube player" title="Open YouTube player" aria-controls="song-youtube" hidden><svg aria-hidden="true"><use href="#icon-player"/></svg></button>
+      </div>
+      <div class="song-setlist">
+        <div id="song-setlist-picker" hidden></div>
+        <p id="song-setlist-status" role="status" hidden></p>
+      </div>
+      <section id="song-chords" class="chord-reference" hidden>
+        <div class="section-head"><h2>Chords in this song</h2><button id="all-chords" type="button">View all chords</button></div>
+        <div id="song-chord-buttons" class="diagram-grid diagram-preview"></div>
+      </section>
+      <div class="controls">
+        <div class="control-group" aria-label="Transpose controls" role="group">
+          <span class="control-label">Transpose</span>
+          <div class="control-row">
+            <button id="down" type="button" aria-label="Transpose down one semitone">−</button>
+            <output id="key" aria-live="polite"></output>
+            <button id="up" type="button" aria-label="Transpose up one semitone">+</button>
+            <button id="reset" type="button">Reset</button>
+          </div>
+        </div>
+        <div class="control-group" aria-label="Auto-scroll controls" role="group">
+          <span class="control-label">Scroll speed</span>
+          <div class="control-row">
+            <button id="scroll" type="button">Auto-scroll</button>
+            <button id="speed-down" aria-label="Decrease scroll speed">−</button>
+            <output id="speed-value" aria-label="Scroll speed">3</output>
+            <button id="speed-up" aria-label="Increase scroll speed">+</button>
+          </div>
+        </div>
+      </div>
+      <div id="sheet" class="sheet"></div>
+      <section class="related">
+        <h2>More by these artists</h2>
+        <ul id="recommendations" class="song-list"></ul>
+        <p id="no-recommendations" class="muted" hidden>No other songs by these artists yet.</p>
+      </section>
+      <section id="song-youtube" class="related" hidden>
+        <h2 id="youtube-title" tabindex="-1">YouTube</h2>
+        <div id="youtube-frame"></div>
+        <p><a id="youtube-fallback" rel="noopener noreferrer">Watch on YouTube</a></p>
+      </section>
+    </section>
+    </div>
+
+    <section id="tuner-page" hidden aria-labelledby="tuner-heading">
+      <div class="tuner-shell">
+        <div class="tuner-topbar">
+          <div class="tuner-preset-wrap">
+            <h1 id="tuner-heading" tabindex="-1" class="tuner-title">Guitar 6-string <span aria-hidden="true">›</span></h1>
+            <select id="tuning-preset" aria-label="Tuning preset">
+              <option value="standard">Standard</option>
+              <option value="dropD">Drop D</option>
+              <option value="halfDown">Half step down</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div id="tuner-custom-wrap" class="tuner-custom-wrap" hidden>
+            <label for="target-note">Target pitch</label>
+            <select id="target-note"></select>
+          </div>
+        </div>
+
+        <div class="tuner-stage" id="pitch-scale">
+          <div class="tuner-grid-bg" aria-hidden="true"></div>
+          <div class="tuner-center-line" aria-hidden="true"></div>
+          <span class="tuner-accidental tuner-flat" aria-hidden="true">♭</span>
+          <span class="tuner-accidental tuner-sharp" aria-hidden="true">♯</span>
+
+          <svg class="tuner-wave-svg" viewBox="0 0 320 200" preserveAspectRatio="none" aria-hidden="true">
+            <path id="tuner-wave-path" d="M 160 0 L 160 200"></path>
+          </svg>
+
+          <div class="tuner-indicator-track">
+            <div class="tuner-check-badge" id="tuner-check-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M6 12.5 10.2 16.5 18 8.5"/></svg>
+            </div>
+            <div class="tuner-note-badge" id="tuner-note-badge">E</div>
+          </div>
+
+          <div class="tuner-readout-bar">
+            <span id="tuner-direction" class="tuner-direction" aria-live="polite">Ready</span>
+            <output id="detected-pitch" aria-live="off">—</output>
+          </div>
+        </div>
+
+        <div class="tuner-headstock-area">
+          <div id="tuning-strings" class="tuner-string-columns" role="group" aria-label="Choose a string to tune">
+            <div class="tuner-col tuner-col-left" id="tuning-strings-left"></div>
+            <div class="tuner-headstock-svg-wrap" aria-hidden="true">
+              <svg class="tuner-headstock-svg" viewBox="0 0 260 320" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="wood-grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#8b4225"/>
+                    <stop offset="50%" stop-color="#6c2f18"/>
+                    <stop offset="100%" stop-color="#4e200f"/>
+                  </linearGradient>
+                  <linearGradient id="peg-metal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f2f4f6"/>
+                    <stop offset="45%" stop-color="#9ca3af"/>
+                    <stop offset="100%" stop-color="#374151"/>
+                  </linearGradient>
+                </defs>
+                <!-- Tuning pegs (left: indices 2=D, 1=A, 0=E; right: indices 3=G, 4=B, 5=e) -->
+                <g id="peg-2" class="tuner-peg tuner-peg-left">
+                  <rect x="46" y="79" width="24" height="8" rx="2" fill="url(#peg-metal)"/>
+                  <rect x="20" y="69" width="28" height="28" rx="9" fill="url(#peg-metal)"/>
+                </g>
+                <g id="peg-1" class="tuner-peg tuner-peg-left">
+                  <rect x="46" y="143" width="24" height="8" rx="2" fill="url(#peg-metal)"/>
+                  <rect x="20" y="133" width="28" height="28" rx="9" fill="url(#peg-metal)"/>
+                </g>
+                <g id="peg-0" class="tuner-peg tuner-peg-left">
+                  <rect x="46" y="207" width="24" height="8" rx="2" fill="url(#peg-metal)"/>
+                  <rect x="20" y="197" width="28" height="28" rx="9" fill="url(#peg-metal)"/>
+                </g>
+                <g id="peg-3" class="tuner-peg tuner-peg-right">
+                  <rect x="190" y="79" width="24" height="8" rx="2" fill="url(#peg-metal)"/>
+                  <rect x="212" y="69" width="28" height="28" rx="9" fill="url(#peg-metal)"/>
+                </g>
+                <g id="peg-4" class="tuner-peg tuner-peg-right">
+                  <rect x="190" y="143" width="24" height="8" rx="2" fill="url(#peg-metal)"/>
+                  <rect x="212" y="133" width="28" height="28" rx="9" fill="url(#peg-metal)"/>
+                </g>
+                <g id="peg-5" class="tuner-peg tuner-peg-right">
+                  <rect x="190" y="207" width="24" height="8" rx="2" fill="url(#peg-metal)"/>
+                  <rect x="212" y="197" width="28" height="28" rx="9" fill="url(#peg-metal)"/>
+                </g>
+                <!-- Headstock wood -->
+                <path d="M 70 40 Q 95 45 130 22 Q 165 45 190 40 L 183 255 L 172 285 L 172 320 L 88 320 L 88 285 L 77 255 Z" fill="url(#wood-grad)" stroke="#e7dfd3" stroke-width="2.5"/>
+                <!-- Neck / Nut -->
+                <rect x="88" y="280" width="84" height="8" rx="2" fill="#e5dfd5"/>
+                <rect x="88" y="288" width="84" height="32" fill="#2d1a12"/>
+                <!-- Truss rod cover -->
+                <path d="M 114 250 Q 130 220 146 250 L 140 278 L 120 278 Z" fill="#181210" stroke="#4a3830" stroke-width="1"/>
+                <circle cx="130" cy="238" r="2.2" fill="#d1d5db"/>
+                <!-- Tuning posts -->
+                <circle cx="88" cy="83" r="10" fill="url(#peg-metal)" stroke="#1f2937" stroke-width="1.5"/>
+                <circle cx="88" cy="147" r="10" fill="url(#peg-metal)" stroke="#1f2937" stroke-width="1.5"/>
+                <circle cx="88" cy="211" r="10" fill="url(#peg-metal)" stroke="#1f2937" stroke-width="1.5"/>
+                <circle cx="172" cy="83" r="10" fill="url(#peg-metal)" stroke="#1f2937" stroke-width="1.5"/>
+                <circle cx="172" cy="147" r="10" fill="url(#peg-metal)" stroke="#1f2937" stroke-width="1.5"/>
+                <circle cx="172" cy="211" r="10" fill="url(#peg-metal)" stroke="#1f2937" stroke-width="1.5"/>
+                <!-- Strings from nut to posts -->
+                <line x1="97" y1="320" x2="88" y2="211" stroke="#d1d5db" stroke-width="2.6"/>
+                <line x1="110" y1="320" x2="88" y2="147" stroke="#d1d5db" stroke-width="2.2"/>
+                <line x1="123" y1="320" x2="88" y2="83" stroke="#d1d5db" stroke-width="1.9"/>
+                <line x1="137" y1="320" x2="172" y2="83" stroke="#e5e7eb" stroke-width="1.6"/>
+                <line x1="150" y1="320" x2="172" y2="147" stroke="#e5e7eb" stroke-width="1.3"/>
+                <line x1="163" y1="320" x2="172" y2="211" stroke="#e5e7eb" stroke-width="1.1"/>
+              </svg>
+            </div>
+            <div class="tuner-col tuner-col-right" id="tuning-strings-right"></div>
+          </div>
+          <div class="tuner-bottom-actions">
+            <button id="tuner-toggle" type="button" class="tuner-cta">Start microphone</button>
+            <button id="tuner-reset" type="button" class="tuner-secondary-btn">Start over</button>
+          </div>
+          <p id="tuner-status" class="tuner-status-line" role="status">Select a string and start the microphone.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="chords-page" hidden aria-labelledby="chords-heading">
+      <h1 id="chords-heading" tabindex="-1">Chord and Scales Diagram</h1>
+      <section class="music-card" aria-labelledby="scale-heading">
+        <h2 id="scale-heading">Scale fretboard</h2>
+        <div class="scale-controls">
+          <label for="scale-root">Root</label>
+          <select id="scale-root"></select>
+          <label for="scale-type">Scale</label>
+          <select id="scale-type"></select>
+        </div>
+        <p id="scale-notes" aria-live="polite"></p>
+        <div class="fretboard-scroll" tabindex="0" role="region" aria-label="Scrollable scale fretboard">
+          <table id="scale-fretboard"></table>
+        </div>
+        <input id="scale-position" aria-label="Scale fretboard horizontal position" type="range" min="0" max="100" value="0">
+        <p class="muted scale-legend"><span aria-hidden="true"></span> Root note · Standard tuning · Fret 0 is open</p>
+      </section>
+      <div class="music-card">
+        <button id="search-chord-name" type="button">Search by chord name</button>
+        <h2>Reverse chord lookup</h2>
+        <p class="muted" id="reverse-help">Tap a fret to select it, or tap it again to mute that string. You can also enter frets from low E to high e. Use 0 for open strings and X for muted strings. Lookup uses standard tuning.</p>
+        <div class="fretboard-scroll"><table id="reverse-board" aria-label="Select frets for reverse chord lookup"></table></div>
+        <form id="reverse-chord-form">
+          <div id="reverse-frets" class="string-grid" aria-describedby="reverse-help"></div>
+          <button type="submit" class="accent">Find chord</button>
+        </form>
+        <p id="reverse-status" role="status" hidden></p>
+        <div id="reverse-results" class="chord-library-grid"></div>
+      </div>
+      <h2>Browse chords</h2>
+      <div id="chord-browser"></div>
+    </section>
+
+    <section id="metronome-page" hidden aria-labelledby="metronome-heading">
+      <h1 id="metronome-heading" class="visually-hidden" tabindex="-1">Metronome</h1>
+      <div class="metronome-shell">
+        <div class="metronome-bpm-header">
+          <button id="tempo-down" class="metronome-step-btn" type="button" aria-label="Decrease tempo">−</button>
+          <div class="metronome-bpm-center">
+            <input id="tempo" type="number" min="30" max="240" value="120" step="1" inputmode="numeric" aria-label="Tempo in beats per minute">
+            <span class="metronome-bpm-sub">Beats per min</span>
+          </div>
+          <button id="tempo-up" class="metronome-step-btn" type="button" aria-label="Increase tempo">+</button>
+        </div>
+
+        <div class="metronome-dial-wrap">
+          <svg id="metronome-dial" class="metronome-dial" viewBox="0 0 320 320" role="slider" aria-label="Tempo dial" aria-valuemin="30" aria-valuemax="240" aria-valuenow="120" tabindex="0">
+            <g id="metronome-ticks"></g>
+            <text x="160" y="68" class="dial-label">135</text>
+            <text x="72" y="164" class="dial-label">75</text>
+            <text x="248" y="164" class="dial-label">195</text>
+            <text x="115" y="255" class="dial-label">30</text>
+            <text x="205" y="255" class="dial-label">240</text>
+            <circle id="metronome-thumb" cx="160" cy="40" r="14" class="dial-thumb"/>
+          </svg>
+          <div class="metronome-dial-inner">
+            <button id="metronome-toggle" type="button" class="metronome-play-btn" aria-label="Start metronome">
+              <svg id="metronome-play-icon" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" stroke="none"/></svg>
+            </button>
+            <div class="metronome-dial-divider" aria-hidden="true"></div>
+            <button id="metronome-tap" type="button" class="metronome-tap-btn" aria-label="Tap tempo" title="Tap tempo">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2v2m-4.2-.3 1.4 1.4m7-1.4-1.4 1.4M10 13V8.5a1.5 1.5 0 0 1 3 0V13m0-1.5a1.5 1.5 0 0 1 3 0V13m0-1a1.5 1.5 0 0 1 3 0v4.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-4.5-2.8l-1.7-3.4a1.4 1.4 0 0 1 2.4-1.4L10 15.5"/>
+              </svg>
+            </button>
+          </div>
+          <input id="tempo-slider" type="range" min="30" max="240" value="120" class="visually-hidden" aria-label="Tempo slider">
+        </div>
+
+        <div id="metronome-beats" class="beat-lights metronome-dots" aria-hidden="true"></div>
+
+        <div class="metronome-timesig-wrap">
+          <button id="time-sig-btn" type="button" class="time-sig-pill" aria-label="Change time signature">4/4</button>
+          <span class="time-sig-label">Time signature</span>
+          <select id="beats-per-bar" class="visually-hidden" aria-label="Beats per bar"></select>
+        </div>
+        <p id="metronome-status" role="status" hidden></p>
+      </div>
+    </section>
+  </main>
+  <nav class="bottom-nav" aria-label="Guitar tools">
+    <div class="shell">
+      <button type="button" data-page="book" aria-controls="book-page" aria-current="page" aria-label="Song Book" title="Song Book"><svg aria-hidden="true"><use href="#icon-tab-book"/></svg><span>Songbook</span></button>
+      <button type="button" data-page="tuner" aria-controls="tuner-page" aria-label="Guitar Tuner" title="Guitar Tuner"><svg aria-hidden="true"><use href="#icon-tab-tuner"/></svg><span>Tuner</span></button>
+      <button type="button" data-page="chords" aria-controls="chords-page" aria-label="Chord and Scales Diagram" title="Chord and Scales Diagram"><svg aria-hidden="true"><use href="#icon-tab-chords"/></svg><span>Chords</span></button>
+      <button type="button" data-page="metronome" aria-controls="metronome-page" aria-label="Metronome" title="Metronome"><svg aria-hidden="true"><use href="#icon-tab-metronome"/></svg><span>Metronome</span></button>
+    </div>
+  </nav>
+  <dialog id="delete-banner" class="app-dialog" aria-labelledby="delete-question">
+    <p id="delete-question"></p>
+    <form method="dialog"><button value="cancel" autofocus>Cancel</button> <button value="delete">Delete song</button></form>
+  </dialog>
+  <dialog id="song-editor" class="app-dialog" aria-labelledby="song-editor-title">
+    <div class="dialog-head">
+      <h2 id="song-editor-title">Add song</h2>
+      <form method="dialog"><button type="submit" aria-label="Close song editor">×</button></form>
+    </div>
+    <form id="song-editor-form" class="account-form">
+      <div id="song-editor-artist-field">
+        <label>Artist <input id="song-editor-artist" type="text" required maxlength="32767" autocomplete="off" aria-controls="artist-suggestions"></label>
+        <ul id="artist-suggestions" class="artist-suggestions" aria-label="Matching artists" hidden></ul>
+      </div>
+      <label>Additional artists (optional, one per line)
+        <textarea id="song-editor-additional-artists" rows="2" maxlength="32767"></textarea>
+      </label>
+      <label id="song-editor-name-label">Song title <input id="song-editor-name" type="text" required maxlength="32767"></label>
+      <label id="song-editor-key-label">Original key <input id="song-editor-key" type="text" placeholder="G, Bb, or F#m" required maxlength="3"></label>
+      <label>Chords and lyrics
+        <textarea id="song-editor-sheet" spellcheck="false" required maxlength="32767" aria-describedby="song-editor-help"></textarea>
+      </label>
+      <label>YouTube URL (optional) <input id="song-editor-youtube" type="url" placeholder="https://www.youtube.com/watch?v=…" maxlength="32767"></label>
+      <p id="song-editor-help" class="muted">Put a chord before a lyric, like [G]First line. For a chord-only line, start with &gt; G D Em C or use &lt;G D Em C&gt;.</p>
+      <p id="song-editor-status" role="status" hidden></p>
+      <button id="song-editor-save" class="accent" type="submit">Save song</button>
+    </form>
+  </dialog>
+  <dialog id="workbook-export" class="app-dialog" aria-labelledby="export-title">
+    <div class="dialog-head"><h2 id="export-title">Download Excel</h2><form method="dialog"><button aria-label="Close download options">×</button></form></div>
+    <div class="account-form">
+      <label>Songs to export <select id="export-scope"><option value="all">Full catalog, including default songs</option><option value="latest">Latest Excel upload only</option></select></label>
+      <p class="muted" id="export-hint"></p>
+      <button id="export-confirm" type="button" class="accent">Download workbook</button>
+    </div>
+  </dialog>
+  <dialog id="workbook-import" class="app-dialog" aria-labelledby="workbook-import-title">
+    <div class="dialog-head">
+      <h2 id="workbook-import-title">Upload Excel</h2>
+      <form method="dialog"><button type="submit" aria-label="Cancel Excel upload">×</button></form>
+    </div>
+    <p id="workbook-import-summary"></p>
+    <button id="workbook-import-save" class="accent" type="button">Import workbook</button>
+  </dialog>
+  <dialog id="guest-setlist-dialog" class="app-dialog" aria-labelledby="guest-setlist-title">
+    <div class="dialog-head"><h2 id="guest-setlist-title">My Set List</h2><form method="dialog"><button type="submit" aria-label="Close My Set List">×</button></form></div>
+    <p id="guest-setlist-status" class="widget-message" role="status"></p>
+    <div id="guest-setlist-editor"></div>
+  </dialog>
+  <dialog id="appearance-dialog" class="app-dialog" aria-labelledby="appearance-title">
+    <div class="dialog-head"><h2 id="appearance-title">Settings</h2><form method="dialog"><button type="submit" aria-label="Close settings">×</button></form></div>
+    <h3>Manage songs</h3>
+    <div class="settings-song-actions" role="group" aria-label="Manage songs">
+      <button id="add-song" type="button" disabled aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-song-add"/></svg><span>Add song</span></button>
+      <button id="upload-songs" type="button" disabled><svg aria-hidden="true"><use href="#icon-upload"/></svg><span>Upload Excel</span></button>
+      <button id="download-songs" type="button" disabled><svg aria-hidden="true"><use href="#icon-download"/></svg><span>Download Excel</span></button>
+      <input id="song-workbook-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    </div>
+    <h3>Appearance</h3>
+    <div class="account-form theme-form">
+      <label>Display mode <select id="display-mode"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <label>Accent style <select id="accent-style"><option value="solid">Solid color</option><option value="gradient">Gradient</option></select></label>
+      <label>Accent color <input id="accent-color" type="color" value="#54e3b1"></label>
+      <label id="gradient-setting" hidden>Second gradient color <input id="gradient-color" type="color" value="#82a2ff"></label>
+      <button id="reset-theme" type="button">Reset appearance</button>
+    </div>
+    <h3>Song catalog</h3>
+    <label><input id="include-default" type="checkbox" checked> Include default songs in search and browsing</label>
+    <p class="muted">Turn this off to browse songs from your Excel uploads only. For workbooks imported before this update, import them again to include their songs in this view.</p>
+  </dialog>
+  <dialog id="donate-dialog" class="app-dialog" aria-labelledby="donate-title">
+    <div class="dialog-head"><h2 id="donate-title">Support &amp; Download</h2><form method="dialog"><button type="submit" aria-label="Close donate and download dialog">×</button></form></div>
+    <div class="donate-content">
+      <p class="muted">Thank you for supporting Guitar Songs! Scan the GCash QR code below to donate, or download the native app for your device.</p>
+      <div id="donate-qr-wrap" class="donate-qr-wrap">
+        <img id="donate-qr-img" alt="GCash QR Code for donations" hidden>
+        <div id="donate-qr-placeholder" class="donate-qr-placeholder">
+          <span>GCash QR Code</span>
+          <small class="muted">Place your QR image in <code>backend/gcash-qr/gcash-qr.png</code></small>
+        </div>
+      </div>
+      <h3>Download App</h3>
+      <div class="donate-downloads">
+        <a id="download-android" class="donate-download-btn accent" href="backend/installers/GuitarSongs.apk" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-download"/></svg>
+          <span>Download Android App (.apk)</span>
+        </a>
+        <a id="download-windows" class="donate-download-btn" href="backend/installers/GuitarSongs-Setup.exe" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-download"/></svg>
+          <span>Download PC Installer (.exe)</span>
+        </a>
+      </div>
+      <p id="donate-download-status" class="muted" role="status" hidden></p>
+    </div>
+  </dialog>
+  <dialog id="manual-dialog" class="app-dialog" aria-labelledby="manual-title">
+    <div class="dialog-head"><h2 id="manual-title">User manual</h2><form method="dialog"><button type="submit" aria-label="Close user manual">×</button></form></div>
+    <div class="manual-content">
+      <h3>Switch tools</h3>
+<p><svg aria-hidden="true"><use href="#icon-tab-book"/></svg> <strong>Song Book</strong> Browse and manage songs.</p><p><svg aria-hidden="true"><use href="#icon-tab-tuner"/></svg> <strong>Guitar Tuner</strong> Tune each string.</p><p><svg aria-hidden="true"><use href="#icon-tab-chords"/></svg> <strong>Chord and Scales Diagram</strong> Explore fingerings and scales.</p><p><svg aria-hidden="true"><use href="#icon-tab-metronome"/></svg> <strong>Metronome</strong> Set a practice tempo.</p><p>Use the Songbook back button to return from an open song.</p>
+      <p><svg aria-hidden="true"><use href="#icon-donate"/></svg> Opens Donate &amp; App Downloads. <svg aria-hidden="true"><use href="#icon-manual"/></svg> Opens this manual.</p>
+      <h3>Find a song</h3>
+      <p>Search the Songbook by title or artist, or select <strong>Search by lyrics</strong> and enter a phrase. Collaborations appear under each credited artist. On a song page, use the search field above the title to open your next song.</p>
+      <h3>Read, transpose, and print</h3>
+      <p>Use <strong>−</strong> or <strong>+</strong> to shift the key and chords one semitone at a time. <strong>Reset</strong> restores the original key. Use <strong>Auto-scroll</strong> and the − and + speed buttons to move through the sheet. <svg aria-hidden="true"><use href="#icon-lyrics"/></svg> The lines icon toggles Lyrics Only. <svg aria-hidden="true"><use href="#icon-print"/></svg> The printer icon opens printing where supported.</p>
+      <h3>Read guitar chord diagrams</h3>
+      <p>Tap a chord in the song or choose <strong>View all chords</strong>. Each number at the left gives the actual fret for that row. Put your fingers where the dots appear. A circle above a string means play it open, and × means mute it. The strings run from low E on the left to high e on the right. After transposing, use the fret numbers shown on the updated diagram.</p>
+      <p>Open Chord and Scales Diagram and choose Search by chord name to look up chords such as <code>C</code>, <code>F#m</code>, <code>Bbmaj7</code>, or <code>D/F#</code>. Use <strong>Bass note / inversion</strong> to choose which note is lowest. The diagrams below show alternative fingerings for that bass note. C, A, G, E, and D shape labels refer to movable fingerings. Tap <strong>Play</strong> to hear a synthesized strum of the fingering shown.</p>
+      <p>Use Reverse chord lookup to identify a shape by its six fret positions in standard tuning.</p>
+      <h3>Explore scales</h3>
+      <p>Open Chord and Scales Diagram and choose a root and scale. The fretboard shows the scale notes from fret 0 through 24 in standard tuning, with the high e string at the top and root notes highlighted. Tap a marked note to hear the pitch at that string and fret. Drag the slider or scroll sideways to see higher frets.</p>
+      <h3>Tune a guitar</h3>
+      <p>Choose a tuning or set each string’s target pitch. Tap a string on the headstock to hear its target pitch, start the microphone, and pluck it. The tuner animates as you tune, shows whether to tune up or down, and plays a chime when in tune.</p>
+      <h3>Practice with the metronome</h3>
+      <p>Drag the dial, use − / +, or tap the hand icon to set the tempo. Tap the time signature pill to change beats per bar, then press Play.</p>
+      <h3>Watch a linked video</h3>
+      <p>When a song has a YouTube link and you’re online, tap <svg aria-hidden="true"><use href="#icon-player"/></svg> the headphones icon to show the video below the song. Use Play, Pause, and the progress bar in the YouTube player. If the video can’t play inside the app, use <svg aria-hidden="true"><use href="#icon-youtube"/></svg> the YouTube icon or <strong>Watch on YouTube</strong> below the video.</p>
+      <h3>Add or edit songs</h3>
+      <p>Open <svg aria-hidden="true"><use href="#icon-settings"/></svg> <strong>Settings</strong> and tap <svg aria-hidden="true"><use href="#icon-song-add"/></svg> <strong>Add song</strong>, or open a song and tap <svg aria-hidden="true"><use href="#icon-edit"/></svg> <strong>Edit Song</strong>. Enter the primary artist, title, original key, and chord sheet. For a collaboration, enter each additional artist on a separate line. The YouTube video URL is optional. Tap <strong>Save song</strong> when finished.</p>
+      <p>Put a chord before its lyric, as in <code>[G]First line</code>. For chords above a lyric, type <code>&gt; G D Em C</code> on the line before the lyric. You can also use <code>&lt;G D Em C&gt;</code> for a chord-only line. Use <code>{Verse 1}</code> for a section heading.</p>
+      <p><svg aria-hidden="true"><use href="#icon-delete"/></svg> Tap the trash icon to display the song title in a confirmation banner. Choose <strong>Delete song</strong> to proceed or <strong>Cancel</strong> to keep it.</p>
+      <h3>Organize set lists</h3>
+      <p>Tap the <svg aria-hidden="true"><use href="#icon-list-view"/></svg> <strong>My Set List</strong> icon in the Songbook or on a song page. Create or rename a list, use the open icon to load a song, arrows to reorder it, or the trash icon to remove it. Tap <svg aria-hidden="true"><use href="#icon-list-add"/></svg> the list-with-plus icon on a song page to add that song directly.</p>
+      <h3>Back up or transfer your songbook</h3>
+      <p>In <svg aria-hidden="true"><use href="#icon-settings"/></svg> <strong>Settings</strong>, tap <svg aria-hidden="true"><use href="#icon-download"/></svg> <strong>Download Excel</strong> to export the full catalog or your latest upload. On the receiving device, tap <svg aria-hidden="true"><use href="#icon-upload"/></svg> <strong>Upload Excel</strong>, select the workbook, review the changes, and tap <strong>Import workbook</strong>. Keep the <strong>Song ID</strong> column and <strong>Set Lists</strong> worksheet when transferring a backup.</p>
+      <p>For a new workbook, use the <strong>Songs</strong> worksheet with <strong>Artist</strong>, <strong>Song Title</strong>, <strong>Original Key</strong>, and <strong>Chord Sheet</strong> in row 1. Use one row per song and keep the full chord sheet in one cell. <strong>YouTube URL</strong> and <strong>Additional Artists</strong> are optional. Put additional artist names on separate lines within the same cell.</p>
+      <h3>Change appearance</h3>
+      <p>Tap <svg aria-hidden="true"><use href="#icon-settings"/></svg> the settings gear to choose light or dark mode and customize the accent colors.</p>
+    </div>
+  </dialog>
+  <dialog id="diagram-dialog" class="app-dialog" aria-labelledby="diagram-title">
+    <div class="dialog-head"><h2 id="diagram-title">Guitar chord</h2><form method="dialog"><button type="submit" aria-label="Close chord diagrams">×</button></form></div>
+    <form id="chord-search-form" class="account-form" hidden>
+      <label>Chord name <input id="chord-name" type="search" placeholder="C, F#m, Bbmaj7, or D/F#" autocomplete="off" required></label>
+      <button type="submit" class="accent">Search</button>
+      <p id="chord-search-status" role="status" hidden></p>
+    </form>
+    <div id="diagram-inversions" class="account-form"></div>
+    <div id="diagram-grid" class="diagram-grid"></div>
+    <p id="chord-audio-status" class="muted" role="status" hidden></p>
+  </dialog>
+</body>
+</html>
