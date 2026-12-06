@@ -7,7 +7,7 @@
   const style = document.getElementById('accent-style');
   const color = document.getElementById('accent-color');
   const gradient = document.getElementById('gradient-color');
-  const defaults = { mode: 'dark', style: 'solid', color: '#1ed760', gradient: '#22cda6' };
+  const defaults = { mode: 'dark', style: 'solid', color: '#32e271', gradient: '#22cda6' };
   let saved = {};
   try {
     const value = JSON.parse(localStorage.getItem('guitar-songs.appearance'));

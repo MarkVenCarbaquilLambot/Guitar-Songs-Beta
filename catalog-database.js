@@ -28,18 +28,28 @@ function writeDatabaseSongs(songs, upload) { return saveChanges(songs, upload); 
 function deleteDatabaseSong(id) { return saveChanges([{id, deleted: true}]); }
 
 async function loadBrowserCatalog() {
-  const response = await fetch('catalog/manifest.json');
-  if (!response.ok) throw new Error('Catalog manifest unavailable.');
-  const { parts, count } = await response.json();
   const songs = new Map();
-  for (const part of parts) {
-    const chunk = await fetch('catalog/' + part);
-    if (!chunk.ok) throw new Error('Catalog download incomplete. Reload to retry.');
-    const stream = chunk.body.pipeThrough(new DecompressionStream('gzip'));
-    for (const song of await new Response(stream).json()) songs.set(song.id, song);
-    elements.status.textContent = 'Loading songs… ' + songs.size.toLocaleString() + ' / ' + count.toLocaleString();
+  for (const group of ['A', 'B']) {
+    const folder = 'backend/default-songs/set-' + group.toLowerCase() + '/';
+    const manifest = await fetch(folder + 'manifest.json');
+    if (!manifest.ok) throw new Error('Cannot load Set ' + group + ' manifest.');
+    const {parts, count, workbooks = []} = await manifest.json();
+    let total = 0;
+    for (const name of [...parts, ...workbooks]) {
+      const response = await fetch(folder + name);
+      if (!response.ok) throw new Error('Cannot load Set ' + group + ' file ' + name);
+      const records = workbooks.includes(name) ? (await readSongWorkbook(await response.blob())).songs :
+        await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+      if (!workbooks.includes(name)) total += records.length;
+      for (const song of records) {
+        if (songs.has(song.id)) throw new Error('Duplicate song ID in ' + name + ': ' + song.id);
+        song.defaultSet = group;
+        songs.set(song.id, song);
+      }
+      elements.status.textContent = 'Loading Set ' + group + '… ' + songs.size.toLocaleString() + ' songs';
+    }
+    if (total !== count) throw new Error('Set ' + group + ' catalog count mismatch.');
   }
-  if (songs.size !== count) throw new Error('Catalog count mismatch.');
   const db = await editsDatabase;
   const changes = await new Promise((resolve, reject) => {
     const request = db.transaction('changes').objectStore('changes').getAll();
@@ -53,7 +63,7 @@ async function loadBrowserCatalog() {
   });
   for (const song of changes) {
     if (song.deleted) songs.delete(song.id);
-    else songs.set(song.id, song);
+    else songs.set(song.id, {...song, defaultSet: songs.get(song.id)?.defaultSet});
   }
   return [...songs.values()];
 }

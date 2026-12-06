@@ -22,7 +22,12 @@ function showTool(page, remember = true) {
     .focus({ preventScroll: true });
 }
 
-for (const tab of toolTabs) tab.onclick = () => showTool(tab.dataset.page);
+function openSongbook() {
+  showTool('book');
+  returnToLibrary();
+}
+elements['brand-home'].onclick = openSongbook;
+for (const tab of toolTabs) tab.onclick = tab.dataset.page === 'book' ? openSongbook : () => showTool(tab.dataset.page);
 elements['search-chord-name'].onclick = openChordSearch;
 
 // Donate & App Download modal
@@ -421,57 +426,40 @@ function scalePitches(root, type) {
   }));
 }
 
+function renderNeck(table, lastFret, addNote, firstFret = 1) {
+  table.replaceChildren();
+  const body = table.createTBody();
+  for (let fret = 0; fret <= lastFret; fret = fret === 0 ? firstFret : fret + 1) {
+    const row = body.insertRow();
+    const number = element('th', '', fret === 0 ? 'Open' : String(fret));
+    number.scope = 'row';
+    row.append(number);
+    guitarMidi.forEach((open, string) => {
+      const cell = row.insertCell();
+      cell.style.setProperty('--wire', [5, 4, 3, 2, 1.5, 1][string] + 'px');
+      addNote(cell, open + fret, string, fret);
+    });
+  }
+}
 function renderScale() {
   const table = elements['scale-fretboard'];
   const notes = scalePitches(scaleRoot.value, scaleType.value);
   const root = notes.keys().next().value;
   elements['scale-notes'].textContent = [...notes.values()].join(' · ');
   table.setAttribute('aria-label', scaleRoot.value + ' ' + scaleType.value + ' on guitar');
-  table.replaceChildren();
-  const fretHeader = table.createTHead().insertRow();
-  const addHeader = (row, value, scope) => {
-    const cell = element('th', '', value);
-    cell.scope = scope;
-    row.append(cell);
-  };
-  addHeader(fretHeader, 'Fret', 'col');
-  for (let fret = 0; fret <= 24; fret++) addHeader(fretHeader, fret, 'col');
-  const body = table.createTBody();
-  for (let string = guitarMidi.length - 1; string >= 0; string--) {
-    const row = body.insertRow();
-    addHeader(row, tuningNoteName(guitarMidi[string]), 'row');
-    for (let fret = 0; fret <= 24; fret++) {
-      const pitch = (guitarMidi[string] + fret) % 12;
-      const cell = row.insertCell();
-      if (notes.has(pitch)) {
-        const midi = guitarMidi[string] + fret;
-        const button = element('button', '', notes.get(pitch));
-        button.type = 'button';
-        button.setAttribute('aria-label', 'Play ' + tuningNoteName(midi) + ', string ' + (6 - string) + ', fret ' + fret);
-        button.onclick = () => playGuitarNotes([midi]);
-        cell.append(button);
-      }
-      if (pitch === root) cell.className = 'scale-root';
-    }
-  }
+  renderNeck(table, 24, (cell, midi, string, fret) => {
+    if (!notes.has(midi % 12)) return;
+    const button = element('button', '', notes.get(midi % 12));
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Play ' + tuningNoteName(midi) + ', string ' + (6 - string) + ', fret ' + fret);
+    button.onclick = () => playGuitarNotes([midi]);
+    cell.classList.toggle('scale-root', midi % 12 === root);
+    cell.append(button);
+  });
 }
-
 scaleRoot.onchange = renderScale;
 scaleType.onchange = renderScale;
 renderScale();
-
-const scaleViewport = elements['scale-fretboard'].parentElement;
-const position = elements['scale-position'];
-function syncScalePosition() {
-  const distance = scaleViewport.scrollWidth - scaleViewport.clientWidth;
-  position.disabled = distance <= 0;
-  position.value = distance > 0 ? 100 * scaleViewport.scrollLeft / distance : 0;
-}
-position.oninput = () => {
-  scaleViewport.scrollLeft = (scaleViewport.scrollWidth - scaleViewport.clientWidth) * position.value / 100;
-};
-scaleViewport.addEventListener('scroll', syncScalePosition);
-new ResizeObserver(syncScalePosition).observe(scaleViewport);
 
 mountChordLibrary(elements['chord-browser']);
 const fretInputs = ['Low E', 'A', 'D', 'G', 'B', 'High e'].map(string => {
@@ -505,35 +493,23 @@ function reverseChordNames(frets) {
 }
 
 const reverseBoard = elements['reverse-board'];
-const reverseHeader = reverseBoard.createTHead().insertRow();
-for (const value of ['String', ...Array.from({ length: 25 }, (_, i) => i)]) {
-  const th = element('th', '', value);
-  th.scope = 'col';
-  reverseHeader.append(th);
-}
-const reverseBody = reverseBoard.createTBody();
-const reverseButtons = [];
-for (let string = guitarMidi.length - 1; string >= 0; string--) {
-  const row = reverseBody.insertRow();
-  const stringName = tuningNoteName(guitarMidi[string]);
-  const heading = element('th', '', stringName);
-  heading.scope = 'row';
-  row.append(heading);
-  reverseButtons[string] = [];
-  for (let fret = 0; fret <= 24; fret++) {
-    const note = sharpNotes[(guitarMidi[string] + fret) % 12];
-    const button = element('button', '', note);
-    button.type = 'button';
-    button.setAttribute('aria-label', stringName + ', fret ' + fret + ', ' + note);
-    button.setAttribute('aria-pressed', 'false');
-    button.onclick = () => {
-      fretInputs[string].value = button.getAttribute('aria-pressed') === 'true' ? 'X' : String(fret);
-      updateReverseLookup();
-    };
-    row.insertCell().append(button);
-    reverseButtons[string].push(button);
-  }
-}
+const reverseButtons = guitarMidi.map(() => []);
+renderNeck(reverseBoard, 24, (cell, midi, string, fret) => {
+  const note = flatNotes[midi % 12];
+  const button = element('button');
+  button.type = 'button';
+  button.dataset.note = note;
+  button.setAttribute('aria-label', tuningNoteName(guitarMidi[string]) + ', fret ' + fret + ', ' + note);
+  button.setAttribute('aria-pressed', 'false');
+  button.onclick = () => {
+    const selected = button.getAttribute('aria-pressed') !== 'true';
+    fretInputs[string].value = selected ? String(fret) : 'X';
+    if (selected) playGuitarNotes([midi]);
+    updateReverseLookup();
+  };
+  cell.append(button);
+  reverseButtons[string].push(button);
+});
 
 function updateReverseLookup() {
   const status = elements['reverse-status'];
@@ -543,10 +519,13 @@ function updateReverseLookup() {
   const values = fretInputs.map(input => input.value.trim());
   values.forEach((value, string) => {
     reverseButtons[string].forEach((button, fret) => {
-      button.setAttribute('aria-pressed', String(value === String(fret)));
+      const selected = value === String(fret);
+      button.textContent = selected ? button.dataset.note : '';
+      button.setAttribute('aria-pressed', String(selected));
     });
   });
   const invalid = values.findIndex(value => !/^(?:x|[0-9]|1[0-9]|2[0-4])?$/i.test(value));
+  elements['play-reverse'].disabled = invalid >= 0 || !values.some(value => /^\d+$/.test(value));
   if (invalid >= 0) {
     status.textContent = 'Enter a fret from 0 to 24 or X for muted.';
     return;
@@ -570,6 +549,9 @@ for (const input of fretInputs) input.oninput = updateReverseLookup;
 elements['reverse-chord-form'].onsubmit = event => {
   event.preventDefault();
   updateReverseLookup();
+  if (!elements['play-reverse'].disabled) {
+    playChordShape(fretInputs.map(input => /^\d+$/.test(input.value.trim()) ? Number(input.value.trim()) : -1));
+  }
 };
 
 // Metronome
@@ -836,7 +818,7 @@ function handleAndroidBack() {
   } else if (activeTool !== 'book') {
     showTool(previousTools.pop() || 'book', false);
   } else if (!elements.song.hidden) {
-    elements.back.click();
+    returnToLibrary();
   } else {
     return false;
   }

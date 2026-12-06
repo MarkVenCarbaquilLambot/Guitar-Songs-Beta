@@ -70,6 +70,7 @@ function songCredit(song) {
 }
 
 function renderList(list, songs) {
+  list.querySelectorAll('.song-cover').forEach(cover => coverObserver.unobserve(cover));
   list.replaceChildren();
   for (const song of songs) {
     const item = element('li');
@@ -84,6 +85,7 @@ function renderList(list, songs) {
       for (const char of song.artist + song.title) hash = (Math.imul(31, hash) + char.charCodeAt(0)) >>> 0;
       cover.style.setProperty('--hue', hash % 360);
       cover.dataset.pattern = hash % 4;
+      attachSongArtwork(cover, song);
       button.append(cover);
     }
     button.append(info, element('span', 'song-key', song.key));
@@ -99,12 +101,20 @@ function normalizeSearch(value) {
 
 const includeDefault = elements['include-default'];
 const scopeKey = 'guitar-songs.include-default:' + catalogRoot.pathname;
-try { includeDefault.checked = localStorage.getItem(scopeKey) !== 'false'; } catch {}
+const includeB = elements['include-b'];
+try {
+  includeDefault.checked = localStorage.getItem(scopeKey) === 'true';
+  includeB.checked = localStorage.getItem(scopeKey + ':B') !== 'false';
+} catch {}
 function browsableSongs() {
-  return includeDefault.checked ? catalog.songs : catalog.songs.filter(song => song.uploaded);
+  return catalog.songs.filter(song => song.defaultSet === 'A' ? includeDefault.checked :
+    song.defaultSet === 'B' ? includeB.checked : true);
 }
-includeDefault.onchange = () => {
-  try { localStorage.setItem(scopeKey, String(includeDefault.checked)); } catch {}
+includeB.onchange = includeDefault.onchange = () => {
+  try {
+    localStorage.setItem(scopeKey, includeDefault.checked);
+    localStorage.setItem(scopeKey + ':B', includeB.checked);
+  } catch {}
   lyricResults = undefined;
   renderSearch();
   renderSongSearch();
@@ -170,7 +180,7 @@ async function renderSearch(page = 0) {
   elements['catalog-previous'].onclick = () => renderSearch(page - 1);
   elements['catalog-next'].onclick = () => renderSearch(page + 1);
   if (!matches.length) {
-    const message = query ? 'No songs match your search.' : includeDefault.checked ? 'The catalog is empty.' : 'Import an Excel workbook to browse your uploaded songs.';
+    const message = query ? 'No songs match your search.' : 'No songs in the selected catalog. Enable a default set or add songs in Settings.';
     elements.results.append(element('li', 'muted', message));
   }
 }
@@ -316,8 +326,11 @@ function renderRecommendations(song) {
 }
 
 function openSong(song) {
+  showTool('book');
   pauseScroll();
   currentSong = song;
+  elements['art-credit'].hidden = true;
+  attachSongArtwork(elements['current-art'], song, elements['art-credit']);
   elements['song-search'].value = '';
   renderSongSearch();
   lyricsOnly = false;
@@ -403,14 +416,20 @@ elements['song-search'].addEventListener('keydown', event => {
     renderSongSearch();
   }
 });
-elements.back.addEventListener('click', () => {
+function returnToLibrary() {
   pauseScroll();
   elements.song.hidden = true;
   resetYouTube();
   elements.library.hidden = false;
   elements.search.focus();
   window.scrollTo(0, 0);
-});
+}
+for (const [id, bottom] of [['song-top', false], ['song-bottom', true]]) {
+  elements[id].onclick = () => {
+    pauseScroll();
+    window.scrollTo(0, bottom ? document.documentElement.scrollHeight : 0);
+  };
+}
 elements['song-print'].addEventListener('click', () => {
   pauseScroll();
   if (window.GuitarSongsAndroid) window.GuitarSongsAndroid.postMessage(JSON.stringify({ action: 'print' }));
@@ -482,3 +501,7 @@ window.addEventListener('offline', resetYouTube);
 
 renderSearch();
 const catalogReady = loadCatalog();
+
+new ResizeObserver(entries => {
+  document.documentElement.style.setProperty('--header-height', entries[0].target.offsetHeight + 'px');
+}).observe(document.querySelector('.site-header'));

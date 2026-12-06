@@ -132,43 +132,46 @@ function changeSetList(data, owner, input, secret, fail) {
   async function renderSetLists(parent, selectedId, query = '') {
     const { lists, songs } = guestLists();
     parent.replaceChildren();
-    form(parent, [setListName], 'Create set list', async values => {
-      const { list } = guestLists({ ...values, action: 'create' });
-      await renderSetLists(parent, list.id, '');
-    });
-    if (!lists.length) {
-      parent.append(element('p', 'muted', 'You have no set lists yet.'));
+    const title = elements['guest-setlist-title'];
+    const list = lists.find(item => item.id === selectedId);
+    title.textContent = list ? list.name : 'My Set List';
+    const head = title.parentElement;
+    head.querySelector('.list-back')?.remove();
+    if (!list) {
+      const create = form(parent, [setListName], '+', async values => {
+        const {list} = guestLists({...values, action:'create'});
+        await renderSetLists(parent, list.id);
+      });
+      create.classList.add('create-list');
+      create.elements.name.placeholder = 'New set list name';
+      create.querySelector('button').setAttribute('aria-label','Create set list');
+      const menu = element('div','list-directory');
+      for (const item of lists) menu.append(button(item.name, () => renderSetLists(parent, item.id)));
+      parent.append(menu);
       return;
     }
-    const selector = element('select');
-    const label = element('label', '', 'Choose a set list');
-    label.append(selector);
-    const selectorBody = element('div', 'account-form');
-    selectorBody.append(label);
-    parent.append(selectorBody);
-    for (const list of lists) {
-      const option = element('option', '', list.name);
-      option.value = list.id;
-      selector.append(option);
-    }
-    if (lists.some(list => list.id === selectedId)) selector.value = selectedId;
-    const editor = element('div');
+    const back = button('↶', () => renderSetLists(parent));
+    back.setAttribute('aria-label','Back to My Set List');
+    back.title = 'Back to My Set List';
+    back.className = 'list-back';
+    head.insertBefore(back, head.querySelector('form'));
+    const editor = element('div', 'list-detail');
     parent.append(editor);
 
     function editList(searchText = '') {
       editor.replaceChildren();
-      const list = lists.find(item => item.id === selector.value);
-      if (!list) return;
       async function change(action, options = {}) {
         guestLists({ action, id: list.id, ...options });
         await renderSetLists(parent, list.id, search.value);
       }
-      form(editor, [['name', 'Rename set list', 'text', { max: 80, value: list.name }]],
+      const options = element('details', 'list-options');
+      options.append(element('summary', '', 'Manage set list'));
+      form(options, [['name', 'Rename set list', 'text', { max: 80, value: list.name }]],
         'Save name', values => change('rename', values));
       const removeList = button('Delete set list', () => {
         if (window.confirm('Delete the set list “' + list.name + '”?')) return change('delete');
       });
-      editor.append(removeList, element('h2', '', 'Set order'));
+      options.append(removeList);
       if (!list.songIds.length) editor.append(element('p', 'muted', 'This set list is empty.'));
       list.songIds.forEach((id, index) => {
         const song = songs.find(entry => entry.id === id);
@@ -194,7 +197,8 @@ function changeSetList(data, owner, input, secret, fail) {
       const searchBody = element('div', 'account-form');
       searchBody.append(searchLabel);
       const matches = element('div');
-      editor.append(searchBody, matches);
+      editor.prepend(searchBody, matches);
+      editor.append(options);
       function showMatches() {
         matches.replaceChildren();
         const term = normalizeSearch(search.value);
@@ -211,7 +215,6 @@ function changeSetList(data, owner, input, secret, fail) {
       search.addEventListener('input', showMatches);
       showMatches();
     }
-    selector.onchange = () => editList();
     editList(query);
   }
 
@@ -240,15 +243,28 @@ function changeSetList(data, owner, input, secret, fail) {
       }
       songStatus.hidden = false;
     };
-    for (const list of lists) {
-      const added = list.songIds.includes(songId);
-      const choice = button(list.name + (added ? ' · Added' : ''),
-        () => requestAdd({ action: 'add', id: list.id }));
-      choice.disabled = added;
-      songPicker.append(choice);
+    const picker = form(songPicker, [setListName], 'Add song', values => {
+      const existing = guestLists().lists.find(list => normalizeSearch(list.name) === normalizeSearch(values.name));
+      return requestAdd(existing ? {action: 'add', id: existing.id} : {...values, action: 'create'});
+    });
+    const input = picker.elements.name;
+    input.placeholder = lists.length ? 'Find or create a set list' : 'Name your first set list';
+    const suggestions = element('div', 'setlist-matches');
+    songPicker.append(suggestions);
+    function refresh() {
+      suggestions.replaceChildren();
+      for (const list of lists.filter(item => normalizeSearch(item.name).includes(normalizeSearch(input.value)))) {
+        const added = list.songIds.includes(songId);
+        const choice = button(list.name + (added ? ' · Added' : ''), () => requestAdd({action: 'add', id: list.id}));
+        choice.disabled = added;
+        suggestions.append(choice);
+      }
+      const existing = lists.some(item => normalizeSearch(item.name) === normalizeSearch(input.value));
+      picker.querySelector('button').textContent = existing ? 'Add to set list' : 'Create set list and add song';
     }
-    form(songPicker, [setListName], 'Create set list and add song',
-      values => requestAdd({ ...values, action: 'create' }));
+    input.oninput = refresh;
+    refresh();
+    input.focus();
   }
 
   async function openSetLists() {

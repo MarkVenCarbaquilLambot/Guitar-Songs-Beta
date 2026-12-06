@@ -202,6 +202,21 @@ function chordDiagram(name, { shape = guitarShape(name), label = '', playable = 
   return block;
 }
 
+const sustain = document.getElementById('sustain');
+const volume = document.getElementById('volume');
+try {
+  sustain.checked = localStorage.getItem('guitar-songs.sustain') !== 'false';
+  volume.value = localStorage.getItem('guitar-songs.volume') ?? '150';
+} catch {}
+function updateInstrumentAudio() {
+  document.getElementById('volume-label').textContent = volume.value + '%';
+  try {
+    localStorage.setItem('guitar-songs.sustain', sustain.checked);
+    localStorage.setItem('guitar-songs.volume', volume.value);
+  } catch {}
+}
+sustain.onchange = volume.oninput = updateInstrumentAudio;
+updateInstrumentAudio();
 let chordAudio;
 let chordStrum;
 let chordPlayback = 0;
@@ -226,7 +241,7 @@ async function playGuitarNotes(notes) {
     await chordAudio.resume();
     if (request !== chordPlayback) return;
     const rate = chordAudio.sampleRate;
-    const sound = chordAudio.createBuffer(1, Math.ceil(rate * 1.65), rate);
+    const sound = chordAudio.createBuffer(1, Math.ceil(rate * (sustain.checked ? 3.8 : 1.65)), rate);
     const samples = sound.getChannelData(0);
     notes.forEach((note, string) => {
       const angularRate = 2 * Math.PI * 440 * 2 ** ((note - 69) / 12) / rate;
@@ -236,15 +251,31 @@ async function playGuitarNotes(notes) {
         const phase = angularRate * (index - start);
         const fundamental = Math.sin(phase);
         const overtones = 0.48 * Math.sin(phase * 2) + 0.24 * Math.sin(phase * 3) + 0.12 * Math.sin(phase * 4);
-        const envelope = Math.min(1, elapsed / 0.004) * Math.exp(-elapsed * 4.5);
+        const envelope = Math.min(1, elapsed / 0.004) * Math.exp(-elapsed * (sustain.checked ? 2.1 : 4.5));
         samples[index] += (fundamental + overtones * Math.exp(-elapsed * 6)) * envelope * 0.68 / notes.length;
       }
     });
+    if (sustain.checked) {
+      // Short, decaying room reflections mixed into the sustained pluck.
+      for (const [seconds, gain] of [[0.043, 0.19], [0.073, 0.13], [0.119, 0.09]]) {
+        const delay = Math.round(rate * seconds);
+        for (let i = delay; i < samples.length; i++) samples[i] += gain * samples[i - delay];
+      }
+    }
+    const gain = chordAudio.createGain();
+    gain.gain.value = Number(volume.value) / 100;
+    const limiter = chordAudio.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.ratio.value = 16;
+    gain.connect(limiter);
+    limiter.connect(chordAudio.destination);
     const source = chordAudio.createBufferSource();
     source.buffer = sound;
-    source.connect(chordAudio.destination);
+    source.connect(gain);
     source.onended = () => {
       source.disconnect();
+      gain.disconnect();
+      limiter.disconnect();
       if (chordStrum === source) chordStrum = undefined;
     };
     chordStrum = source;
@@ -439,68 +470,26 @@ function mountChordLibrary(panel) {
     return [suffix, btn];
   });
 
-  function renderBrowserSvg(shape, chordName) {
-    const ns = 'http://www.w3.org/2000/svg';
-    function draw(tag, attrs, txt) {
-      const node = document.createElementNS(ns, tag);
-      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-      if (txt !== undefined) node.textContent = txt;
-      return node;
-    }
-    const fretStart = Math.max(...shape) <= 4 ? 1 : Math.min(...shape.filter(f => f > 0));
-    const svg = draw('svg', {
-      viewBox: '0 0 220 245',
-      class: 'chord-browser-svg',
-      role: 'img',
-      'aria-label': chordName + ' guitar chord diagram'
-    });
-    // Fretboard background
-    svg.append(draw('rect', { x: 46, y: 36, width: 140, height: 184, rx: 10, fill: '#353535' }));
-    // Copper low-E highlight strip
-    svg.append(draw('rect', { x: 48, y: 38, width: 8, height: 180, rx: 4, fill: '#6e2824', opacity: '0.75' }));
-    // Fret wires
-    for (let i = 0; i <= 4; i++) {
-      const y = 40 + i * 44;
-      if (i === 0 && fretStart === 1) {
-        svg.append(draw('rect', { x: 48, y: 36, width: 136, height: 8, rx: 3, fill: '#f3f4f6' }));
-      } else {
-        svg.append(draw('line', { x1: 48, x2: 184, y1: y, y2: y, stroke: '#6b7280', 'stroke-width': 2 }));
+  function renderBrowserNeck(shape, chordName) {
+    const fretted = shape.filter(fret => fret > 0);
+    const first = Math.max(...fretted) <= 5 ? 1 : Math.min(...fretted);
+    const neck = element('table');
+    neck.id = 'browse-board';
+    neck.setAttribute('aria-label', chordName + ' fingering, low E to high E');
+    renderNeck(neck, Math.max(first + 3, ...fretted), (cell, midi, string, fret) => {
+      if (fret === 0 && shape[string] < 0) {
+        cell.append(element('span', 'muted-string', '×'));
+      } else if (shape[string] === fret) {
+        const note = element('button', '', (chordName.includes('b') ? flatNotes : sharpNotes)[midi % 12]);
+        note.type = 'button';
+        note.setAttribute('aria-label', 'Play ' + tuningNoteName(midi) + ', string ' + (6 - string));
+        note.onclick = () => playGuitarNotes([midi]);
+        cell.append(note);
       }
-    }
-    // Fret numbers on left
-    for (let i = 0; i < 4; i++) {
-      svg.append(draw('text', {
-        x: 26, y: 68 + i * 44,
-        fill: '#9ca3af', 'font-size': '15', 'font-weight': '600', 'text-anchor': 'middle'
-      }, String(fretStart + i)));
-    }
-    // Assign colors to fretted notes (sorted by fret then string)
-    const dotColors = ['#f5a623', '#c86dd7', '#3b9ae1', '#1ed760', '#f5a623', '#3b9ae1'];
-    const fretted = shape.map((fret, idx) => ({ fret, idx }))
-      .filter(item => item.fret > 0)
-      .sort((a, b) => a.fret - b.fret || a.idx - b.idx);
-    const colorByString = new Map();
-    fretted.forEach((item, order) => colorByString.set(item.idx, dotColors[order % dotColors.length]));
-
-    // Strings, open/mute markers, and finger dots
-    shape.forEach((fret, idx) => {
-      const x = 56 + idx * 24;
-      svg.append(draw('line', {
-        x1: x, x2: x, y1: 38, y2: 218,
-        stroke: idx === 0 ? '#a85550' : '#d1d5db',
-        'stroke-width': Math.max(1.4, 3.2 - idx * 0.35)
-      }));
-      if (fret <= 0) {
-        svg.append(draw('text', {
-          x, y: 22,
-          fill: '#e5e7eb', 'font-size': '15', 'font-weight': '600', 'text-anchor': 'middle'
-        }, fret === 0 ? 'o' : 'x'));
-      } else {
-        const cy = 62 + (fret - fretStart) * 44;
-        svg.append(draw('circle', { cx: x, cy, r: 9.5, fill: colorByString.get(idx) || '#1ed760' }));
-      }
-    });
-    return svg;
+    }, first);
+    const wrap = element('div','fretboard-scroll browse-neck');
+    wrap.append(neck);
+    return wrap;
   }
 
   function render() {
@@ -531,7 +520,7 @@ function mountChordLibrary(panel) {
     }
 
     const current = list[voicingIndex];
-    diagramWrap.append(renderBrowserSvg(current.shape, chordName));
+    diagramWrap.append(renderBrowserNeck(current.shape, chordName));
     speakerBtn.disabled = false;
     speakerBtn.onclick = () => playChordShape(current.shape);
     handBtn.onclick = () => showChordDiagrams([chordName], 'Guitar chord');

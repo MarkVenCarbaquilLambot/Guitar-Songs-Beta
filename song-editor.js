@@ -34,6 +34,10 @@ async function persistSongs(songs, upload) {
 }
 
 function openSongEditor(song) {
+  elements['link-import'].hidden = Boolean(song);
+  elements['link-import'].open = false;
+  elements['link-status'].textContent = '';
+  elements['chart-url'].value = '';
   pauseScroll();
   editedSong = song;
   editorForm.reset();
@@ -106,7 +110,7 @@ async function songFromForm(sheet) {
   let id = editedSong?.id || await workbookId(artistName, titleName);
   if (!editedSong && catalog.songs.some(song => song.id === id)) id = crypto.randomUUID();
   return {
-    id, uploaded: Boolean(editedSong?.uploaded),
+    id, defaultSet: editedSong?.defaultSet, uploaded: Boolean(editedSong?.uploaded),
     artistId: sameArtist?.artistId || await workbookId(artistName),
     artist, additionalArtists: parseAdditionalArtists(artist, editorAdditionalArtists.value),
     title, key, sheet, youtubeUrl
@@ -154,7 +158,7 @@ elements['delete-song'].addEventListener('click', async () => {
     await deleteDatabaseSong(song.id);
     catalog = { songs: catalog.songs.filter(item => item.id !== song.id) };
     if (currentSong?.id === song.id) {
-      elements.back.click();
+      returnToLibrary();
       currentSong = undefined;
     }
     renderSearch();
@@ -170,12 +174,12 @@ elements['delete-song'].addEventListener('click', async () => {
 });
 elements['upload-songs'].addEventListener('click', () => { elements['appearance-dialog']?.close(); workbookInput.click(); });
 
-async function previewWorkbookImport(file) {
+async function previewWorkbookImport(file, scannedWorkbook) {
   const upload = elements['upload-songs'];
   upload.disabled = true;
   showCatalogStatus('Reading workbook…');
   try {
-    const workbook = await readSongWorkbook(file);
+    const workbook = scannedWorkbook || await readSongWorkbook(file);
     const data = parseCatalog(JSON.stringify(workbook));
     const identityOf = song => JSON.stringify([songIdentity(song.artist), songIdentity(song.title)]);
     const existingByName = new Map(catalog.songs.map(song => [identityOf(song), song]));
@@ -196,7 +200,7 @@ async function previewWorkbookImport(file) {
       claimed.add(id);
       ids.set(song.id, id);
       const next = {
-        ...song, id, uploaded: true, artistId: artist?.artistId || song.artistId,
+        ...song, id, defaultSet: current?.defaultSet, uploaded: true, artistId: artist?.artistId || song.artistId,
         youtubeUrl: song.youtubeUrl ?? current?.youtubeUrl ?? '',
         additionalArtists: song.additionalArtists ?? current?.additionalArtists ?? []
       };
@@ -280,7 +284,7 @@ elements['download-songs'].addEventListener('click', () => {
   elements['appearance-dialog']?.close();
   const latestOption = exportScope.querySelector('[value="latest"]');
   latestOption.disabled = !latestUpload;
-  exportScope.value = latestUpload && !includeDefault.checked ? 'latest' : 'all';
+  exportScope.value = 'all';
   elements['export-hint'].textContent = latestUpload ? 'Latest upload: ' + latestUpload.name :
     'Import a workbook to enable the latest-upload option.';
   elements['workbook-export'].showModal();
@@ -289,13 +293,14 @@ elements['export-confirm'].addEventListener('click', () => {
   try {
     const latestOnly = exportScope.value === 'latest';
     const byId = latestOnly && new Map(catalog.songs.map(song => [song.id, song]));
-    const songs = latestOnly ? latestUpload.ids.map(id => byId.get(id)).filter(Boolean) : catalog.songs;
+    const songs = latestOnly ? latestUpload.ids.map(id => byId.get(id)).filter(Boolean) :
+      catalog.songs.filter(song => exportScope.value === 'all' || song.defaultSet === exportScope.value);
     const lists = readLocalSetLists().filter(list => !latestOnly || latestUpload.listIds.includes(list.id));
     const blob = makeSongWorkbook(songs, lists);
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = latestOnly ? 'latest-upload.xlsx' : 'song-catalog.xlsx';
+    link.download = latestOnly ? 'latest-upload.xlsx' : 'song-catalog-' + exportScope.value + '.xlsx';
     link.click();
     elements['workbook-export'].close();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
