@@ -2,9 +2,13 @@
 
 const artFolder = 'backend/artwork/';
 const artKey = text => (text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const localArt = fetch(artFolder + 'index.json').then(r => r.json()).then(names =>
-  new Map(names.map(name => [artKey(name.replace(/\.[^.]+$/, '')), artFolder + encodeURIComponent(name)]))
-).catch(() => new Map());
+function imageIndex(folder) {
+  return fetch(folder + 'index.json').then(r => r.json()).then(names =>
+    new Map(names.map(name => [artKey(name.replace(/\.[^.]+$/, '')), folder + encodeURIComponent(name)]))
+  ).catch(() => new Map());
+}
+const localArt = imageIndex(artFolder);
+const artistArt = imageIndex('backend/artist-folder/');
 const artistPictures = new Map();
 const pendingCovers = new WeakMap();
 let liveRequests = 0;
@@ -43,23 +47,19 @@ async function artistPortrait(artist) {
 }
 
 async function fillCover(cover, request) {
-  const {song, credit} = request;
-  const files = await localArt;
-  const local = files.get(artKey(song.artist + ' -- ' + song.title)) || files.get(artKey(song.artist));
+  const {song} = request;
+  const [portraits, files] = await Promise.all([artistArt, localArt]);
+  const local = portraits.get(artKey(song.artist)) || files.get(artKey(song.artist + ' -- ' + song.title)) || files.get(artKey(song.artist));
   const art = local ? {src:local} : navigator.onLine ? await artistPortrait(song.artist) : null;
   if (!art || pendingCovers.get(cover) !== request || !cover.isConnected) return;
   const img = new Image();
   img.alt = '';
+  if (art.page) img.title = [art.credit, art.page].filter(Boolean).join(' · ');
   img.referrerPolicy = 'no-referrer';
   img.onload = () => {
     if (pendingCovers.get(cover) !== request) return;
     cover.replaceChildren(img);
-    if (credit && art.page) {
-      const a = document.createElement('a');
-      a.href = art.page; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.textContent = 'Artist image · ' + (art.credit || 'Wikimedia Commons');
-      credit.replaceChildren(a); credit.hidden = false;
-    }
+
   };
   img.src = art.src;
 }
@@ -80,13 +80,13 @@ const coverObserver = new IntersectionObserver(entries => {
   drainCovers();
 });
 
-function attachSongArtwork(cover, song, credit) {
+function attachSongArtwork(cover, song) {
   coverObserver.unobserve(cover);
-  const request = {song, credit};
+  const request = {song};
   pendingCovers.set(cover, request);
   cover.replaceChildren();
   cover.setAttribute('aria-hidden','true');
-  if (credit) {
+  if (cover.id === 'current-art') {
     const fallback = document.createElement('img');
     fallback.src = 'favicon.svg'; fallback.alt = '';
     cover.append(fallback);

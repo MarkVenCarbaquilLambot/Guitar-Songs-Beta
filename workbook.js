@@ -141,6 +141,14 @@ async function readSongWorkbook(file) {
     return matches[0]?.[0];
   });
 
+  const continuations = workbookHeaders.map(header => {
+    const prefix = header + ' (part ';
+    const parts = headerCells.filter(([, label]) => typeof label === 'string' && label.startsWith(prefix) &&
+      /^\d+\)$/.test(label.slice(prefix.length))).map(([column, label]) =>
+      ({column, number: Number(label.slice(prefix.length, -1))})).sort((a, b) => a.number - b.number);
+    if (parts.some((part, i) => part.number !== i + 2)) throw new Error('Missing or duplicate continuation column for ' + header + '.');
+    return parts;
+  });
   const songs = [];
   const artists = new Map();
   const identities = new Set();
@@ -155,7 +163,13 @@ async function readSongWorkbook(file) {
 
   for (const row of rows) {
     const values = cells(row);
-    const fields = columns.map(column => values.get(column));
+    const fields = columns.map((column, index) => {
+      const extra = continuations[index].map(part => values.get(part.column) ?? '');
+      if (!extra.length) return values.get(column);
+      const chunks = [values.get(column) ?? '', ...extra];
+      if (chunks.some(chunk => typeof chunk !== 'string')) throw new Error('Invalid continuation in row ' + row.getAttribute('r') + '.');
+      return chunks.join('');
+    });
     if (fields.every(value => value === undefined || (typeof value === 'string' && !value.trim()))) continue;
     const number = row.getAttribute('r');
     if (!fields.slice(0, 4).every(value => typeof value === 'string' && value.trim())) {
@@ -262,7 +276,7 @@ const workbookCrcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   return value;
 });
 
-function makeWorkbookZip(parts) {
+function makeWorkbookZip(parts, mime = workbookMime) {
   const encoder = new TextEncoder();
   const files = [];
   const directory = [];
@@ -270,19 +284,23 @@ function makeWorkbookZip(parts) {
   let directorySize = 0;
   for (const [path, xml] of Object.entries(parts)) {
     const name = encoder.encode(path);
-    const data = encoder.encode(xml);
+    const data = typeof xml === 'string' ? encoder.encode(xml) : xml.data;
     let crc = 0xffffffff;
-    for (const byte of data) crc = (crc >>> 8) ^ workbookCrcTable[(crc ^ byte) & 255];
-    crc ^= 0xffffffff;
+    if (typeof xml === 'string') {
+      for (const byte of data) crc = (crc >>> 8) ^ workbookCrcTable[(crc ^ byte) & 255];
+      crc ^= 0xffffffff;
+    } else crc = xml.crc;
+    const size = data.size ?? data.length;
 
     // The two ZIP headers share method, date, CRC, sizes, and filename length.
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
     local.setUint16(4, 20, true);
+    local.setUint16(8, xml.method || 0, true);
     local.setUint16(12, 33, true); // January 1, 1980, the earliest ZIP date.
     local.setUint32(14, crc, true);
-    local.setUint32(18, data.length, true);
-    local.setUint32(22, data.length, true);
+    local.setUint32(18, size, true);
+    local.setUint32(22, xml.originalSize ?? size, true);
     local.setUint16(26, name.length, true);
 
     const central = new DataView(new ArrayBuffer(46));
@@ -293,7 +311,7 @@ function makeWorkbookZip(parts) {
 
     files.push(local.buffer, name, data);
     directory.push(central.buffer, name);
-    offset += local.byteLength + name.length + data.length;
+    offset += local.byteLength + name.length + size;
     directorySize += central.byteLength + name.length;
   }
   const end = new DataView(new ArrayBuffer(22));
@@ -302,7 +320,29 @@ function makeWorkbookZip(parts) {
   end.setUint16(10, directory.length / 2, true);
   end.setUint32(12, directorySize, true);
   end.setUint32(16, offset, true);
-  return new Blob([...files, ...directory, end.buffer], { type: workbookMime });
+  return new Blob([...files, ...directory, end.buffer], { type: mime });
+}
+
+function excelColumnName(index) {
+  let name = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name;
+  return name;
+}
+
+function excelChunks(text) {
+  const chunks = [];
+  for (let start = 0; start < text.length;) {
+    let end = Math.min(start + 32767, text.length);
+    if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;
+    let pos = text.indexOf('\n', start);
+    for (let count = 1; pos !== -1 && pos < end; count++) {
+      if (count === 254) { end = pos; break; }
+      pos = text.indexOf('\n', pos + 1);
+    }
+    chunks.push(text.slice(start, end));
+    start = end;
+  }
+  return chunks;
 }
 
 function makeWorksheet(rows) {
@@ -311,7 +351,7 @@ function makeWorksheet(rows) {
     const number = index + 1;
     const cells = row.map((value, column) => {
       if (value.length > 32767) throw new Error('A cell in row ' + number + ' exceeds the Excel text limit.');
-      return '<c r="' + String.fromCharCode(65 + column) + number + '" t="inlineStr"><is><t xml:space="preserve">'
+      return '<c r="' + excelColumnName(column) + number + '" t="inlineStr"><is><t xml:space="preserve">'
         + excelText(value) + '</t></is></c>';
     });
     return '<row r="' + number + '">' + cells.join('') + '</row>';
@@ -320,8 +360,24 @@ function makeWorksheet(rows) {
 }
 
 function makeSongWorkbook(songs, setLists = []) {
-  const sheets = [['Songs', [workbookHeaders, ...songs.map(song =>
-    [song.artist, song.title, song.key, song.sheet, song.youtubeUrl || '', song.id, (song.additionalArtists || []).join('\n')])]]];
+  const headers = [...workbookHeaders];
+  const extraColumns = new Map();
+  const songRows = songs.map(song => {
+    const fields = [song.artist, song.title, song.key, song.sheet, song.youtubeUrl || '', song.id, (song.additionalArtists || []).join('\n')];
+    const row = [];
+    fields.forEach((value, field) => {
+      const [first = '', ...rest] = excelChunks(value);
+      row[field] = first;
+      rest.forEach((chunk, index) => {
+        const name = workbookHeaders[field] + ' (part ' + (index + 2) + ')';
+        if (!extraColumns.has(name)) extraColumns.set(name, headers.push(name) - 1);
+        row[extraColumns.get(name)] = chunk;
+      });
+    });
+    return row;
+  });
+  if (headers.length > 16384) throw new Error('The catalog exceeds the Excel column limit.');
+  const sheets = [['Songs', [headers, ...songRows]]];
   if (setLists.length) {
     const available = new Set(songs.map(song => song.id));
     sheets.push(['Set Lists', [setListHeaders, ...setLists.flatMap(list => {

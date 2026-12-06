@@ -78,7 +78,7 @@ function renderList(list, songs) {
     button.type = 'button';
     const info = element('span');
     info.append(element('span', 'song-name', song.title), element('span', 'song-meta', songCredit(song)));
-    if (list === elements.results) {
+    if (list === elements.results || list === elements.recommendations) {
       const cover = element('span', 'song-cover');
       cover.setAttribute('aria-hidden', 'true');
       let hash = 0;
@@ -144,6 +144,7 @@ let lyricResults;
 async function renderSearch(page = 0) {
   const generation = ++searchGeneration;
   const query = normalizeSearch(elements.search.value);
+  updateBrowseControls(query);
   let matches;
   if (elements['search-lyrics'].checked && query) {
     const phrase = query.replace(/\s+/g, ' ');
@@ -168,56 +169,230 @@ async function renderSearch(page = 0) {
   } else {
     matches = findSongs(query);
   }
-  const pageSize = 100;
-  const total = browseByArtist ? renderArtists(matches, Boolean(query), page, pageSize) : matches.length;
-  if (!browseByArtist) {
-    renderList(elements.results, matches.slice(page * pageSize, (page + 1) * pageSize));
+  const artists = browseByArtist && !selectedArtist;
+  if (selectedArtist) matches = matches.filter(song => songArtists(song).some(name => songIdentity(name) === songIdentity(selectedArtist)));
+  let rows = artists ? artistGroups(matches, query) : matches;
+  if (!query && !selectedArtist) {
+    if (recentList) {
+      const byId = new Map(matches.map(song => [song.id, song]));
+      const viewed = recentIds.map(id => byId.get(id)).filter(Boolean);
+      rows = artists ? artistGroups(viewed, '', true, rows) : viewed;
+    } else if (topList) {
+      rows = matchChart(rows, artists);
+    }
   }
+  const pageSize = 100;
+  const total = rows.length;
+  const visible = rows.slice(page * pageSize, (page + 1) * pageSize);
+  elements.results.style.counterReset = 'row ' + page * pageSize;
+  elements.results.style.setProperty('--rows-3', Math.ceil(visible.length / 3));
+  elements.results.style.setProperty('--rows-2', Math.ceil(visible.length / 2));
+  if (artists) renderArtistRows(visible);
+  else renderList(elements.results, visible);
   elements['catalog-pagination'].hidden = total <= pageSize;
   elements['catalog-previous'].disabled = page === 0;
   elements['catalog-next'].disabled = (page + 1) * pageSize >= total;
   elements['catalog-page'].textContent = (page + 1) + ' / ' + Math.max(1, Math.ceil(total / pageSize));
   elements['catalog-previous'].onclick = () => renderSearch(page - 1);
   elements['catalog-next'].onclick = () => renderSearch(page + 1);
-  if (!matches.length) {
-    const message = query ? 'No songs match your search.' : 'No songs in the selected catalog. Enable a default set or add songs in Settings.';
+  if (!total && !(topList && !query && !selectedArtist && !chart.length)) {
+    const message = query ? 'No matches for this search.' : recentList && !selectedArtist ? 'Open a song to see it here.' : topList && chart.length && !selectedArtist ? 'No chart matches in the selected catalog.' : 'No songs in the selected catalog. Enable a default set or add songs in Settings.';
     elements.results.append(element('li', 'muted', message));
   }
 }
 
-function renderArtists(songs, expand, page, pageSize) {
-  const groups = new Map();
-  for (const song of songs) {
-    for (const name of songArtists(song)) {
-      const key = songIdentity(name);
-      if (!groups.has(key)) groups.set(key, { name, songs: [] });
-      const group = groups.get(key);
-      if (!group.songs.includes(song)) group.songs.push(song);
-    }
-  }
-  const sorted = [...groups.values()].sort((left, right) => songOrder.compare(left.name, right.name));
-  elements.results.replaceChildren();
-  for (const group of sorted.slice(page * pageSize, (page + 1) * pageSize)) {
-    const item = element('li');
-    const artist = element('details', 'artist-group');
-    artist.open = expand;
-    const label = element('summary', '', group.name);
-    const list = element('ul', 'song-list');
-    if (expand) renderList(list, group.songs);
-    else artist.addEventListener('toggle', () => renderList(list, group.songs), { once: true });
-    artist.append(label, list);
-    item.append(artist);
-    elements.results.append(item);
-  }
-  return sorted.length;
+let selectedArtist = '';
+let recentList = false;
+let topList = true;
+let listChosen = false;
+let chartLoading = true;
+let chartDate = '';
+let chart = [];
+const recentKey = 'guitar-songs.recent:' + catalogRoot.pathname;
+let recentIds = [];
+try {
+  const stored = JSON.parse(localStorage.getItem(recentKey));
+  if (Array.isArray(stored)) recentIds = stored.filter(id => typeof id === 'string');
+} catch {}
+
+function rememberSong(id) {
+  recentIds = [id, ...recentIds.filter(other => other !== id)].slice(0, 500);
+  try { localStorage.setItem(recentKey, JSON.stringify(recentIds)); } catch {}
 }
 
-function setBrowseMode(byArtist) {
-  browseByArtist = byArtist;
-  elements['sort-song'].setAttribute('aria-pressed', String(!byArtist));
-  elements['sort-artist'].setAttribute('aria-pressed', String(byArtist));
+function artistGroups(songs, query, inViewOrder = false, allGroups = []) {
+  const groups = new Map();
+  for (const song of songs) {
+    for (const name of new Set(songArtists(song))) {
+      if (query && !elements['search-lyrics'].checked && !normalizeSearch(name).includes(query)) continue;
+      const key = songIdentity(name);
+      if (!groups.has(key)) groups.set(key, {name, count: 0});
+      groups.get(key).count++;
+    }
+  }
+  if (inViewOrder) {
+    const all = new Map(allGroups.map(group => [songIdentity(group.name), group]));
+    return [...groups.keys()].map(key => all.get(key));
+  }
+  return [...groups.values()].sort((a,b) => songOrder.compare(a.name,b.name));
+}
+
+function artistInitials(name) {
+  return name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase();
+}
+
+function renderArtistRows(groups) {
+  renderList(elements.results, []);
+  for (const group of groups) {
+    const item = element('li');
+    const button = element('button','song-link');
+    const cover = element('span','song-cover artist-cover');
+    cover.dataset.initial = artistInitials(group.name);
+    cover.style.setProperty('--avatar-hue', [...group.name].reduce((sum, char) => sum + char.codePointAt(0), 0) % 360);
+    attachSongArtwork(cover, {artist:group.name,title:''});
+    const info = element('span');
+    info.append(element('span','song-name',group.name),element('span','song-meta', group.count + (group.count === 1 ? ' song' : ' songs')));
+    button.append(cover, info);
+    button.onclick = () => openArtist(group.name);
+    item.append(button);
+    elements.results.append(item);
+  }
+}
+
+function updateBrowseControls(query) {
+  const label = browseByArtist ? 'Artists' : 'Songs';
+  elements.results.setAttribute('aria-label', selectedArtist ? selectedArtist + ' songs' : label);
+  elements['primary-list'].textContent = 'All ' + label;
+  elements['top-list'].textContent = 'Top 100 ' + label;
+  elements['top-list'].hidden = !!selectedArtist;
+  elements['top-list'].setAttribute('aria-pressed', !query && topList);
+  const note = elements['chart-note'];
+  note.hidden = !topList || !!selectedArtist || !!query;
+  note.textContent = chart.length ? 'As of ' + new Date(chartDate).toLocaleDateString('en-US') :
+    chartLoading ? 'Loading the Ultimate Guitar chart…' : 'The Ultimate Guitar chart is unavailable. Browse All ' + label + ' or try again online.';
+  elements['primary-list'].hidden = elements['recent-list'].hidden = !!selectedArtist;
+  elements['recent-list'].setAttribute('aria-pressed', !query && recentList);
+  elements['primary-list'].setAttribute('aria-pressed', !query && !recentList && !topList);
+  elements['sort-artist'].setAttribute('aria-pressed',browseByArtist);
+  elements['sort-song'].setAttribute('aria-pressed',!browseByArtist);
+  elements['artist-heading'].hidden = elements['artist-songs-heading'].hidden = !selectedArtist;
+  elements['sort-song'].closest('.catalog-modes').hidden = !!selectedArtist;
+  elements.library.classList.toggle('artist-grid', browseByArtist && !selectedArtist);
+  const avatar = elements['artist-avatar'];
+  if (avatar.dataset.artist !== selectedArtist) {
+    avatar.dataset.artist = selectedArtist;
+    avatar.dataset.initial = artistInitials(selectedArtist);
+    if (selectedArtist) attachSongArtwork(avatar, {artist:selectedArtist,title:''});
+  }
+  elements['artist-name'].textContent = selectedArtist;
+  elements['artist-songs-heading'].textContent = selectedArtist + ' Songs';
+  elements.library.classList.toggle('artist-page', Boolean(selectedArtist));
+  const hint = elements['search-lyrics'].checked ? 'Search by lyric phrase' : selectedArtist ? 'Search artist songs' : browseByArtist ? 'Search artists' : 'Search by song title or artist';
+  elements.search.placeholder = hint;
+  elements.search.setAttribute('aria-label', hint);
+}
+
+function setBrowseMode(artists) {
+  selectedArtist = '';
+  browseByArtist = artists;
+  recentList = false;
+  topList = chartLoading || chart.length > 0;
+  listChosen = false;
+  elements.search.value = '';
   renderSearch();
 }
+function openArtist(name) {
+  selectedArtist = name;
+  browseByArtist = true;
+  elements.search.value = '';
+  returnToLibrary();
+  elements['artist-name'].focus({preventScroll:true});
+}
+elements['sort-song'].onclick = () => setBrowseMode(false);
+elements['sort-artist'].onclick = elements['artists-back'].onclick = () => setBrowseMode(true);
+for (const id of ['top-list','primary-list','recent-list']) elements[id].onclick = () => {
+  listChosen = true;
+  recentList = id === 'recent-list';
+  topList = id === 'top-list';
+  if (topList && !chart.length && !chartLoading) refreshChart();
+  elements.search.value = '';
+  renderSearch();
+};
+
+function chartKey(value) {
+  return normalizeSearch(value).replace(/[^\p{L}\p{N}]/gu, '');
+}
+function matchChart(rows, artists) {
+  const index = new Map();
+  for (const row of rows) {
+    const names = artists ? [row.name] : songArtists(row);
+    for (const name of names) {
+      const key = artists ? chartKey(name) : chartKey(name) + '/' + chartKey(row.title);
+      if (!index.has(key)) index.set(key,row);
+    }
+  }
+  const hits = new Set();
+  for (const entry of chart) {
+    const key = chartKey(entry.artist_name) + (artists ? '' : '/' + chartKey(entry.song_name));
+    if (index.has(key)) hits.add(index.get(key));
+  }
+  return [...hits];
+}
+
+const chartUrl = 'https://www.ultimate-guitar.com/top/tabs?order=hitsdailygroup_desc&type=chords';
+function parseChart(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const source = template.content.querySelector('.js-store[data-content]')?.getAttribute('data-content');
+  if (!source) return [];
+  const data = JSON.parse(source).store?.page?.data;
+  let rows = data;
+  while (rows && typeof rows === 'object' && !Array.isArray(rows)) rows = rows.tabs ?? rows.data ?? rows.top_tabs;
+  if (Array.isArray(rows)) rows = rows.map(row => row?.tab || row);
+  return Array.isArray(rows) ? rows.filter(row => typeof row?.artist_name === 'string' && row.artist_name.trim() && typeof row.song_name === 'string' && row.song_name.trim()).slice(0,100) : [];
+}
+const chartCache = 'guitar-songs.ug-chart:' + catalogRoot.pathname;
+function validChart(value) {
+  return value?.source === chartUrl && Number.isFinite(Date.parse(value.retrieved)) &&
+    Array.isArray(value.rows) && value.rows.length > 0 && value.rows.length <= 100 &&
+    value.rows.every(row => typeof row?.artist_name === 'string' && row.artist_name.trim() &&
+      typeof row.song_name === 'string' && row.song_name.trim());
+}
+function adoptChart(value) {
+  if (!validChart(value) || (chartDate && Date.parse(value.retrieved) < Date.parse(chartDate))) return;
+  chart = value.rows;
+  chartDate = value.retrieved;
+}
+try { adoptChart(JSON.parse(localStorage.getItem(chartCache))); } catch {}
+let chartGeneration = 0;
+async function refreshChart() {
+  const generation = ++chartGeneration;
+  chartLoading = true;
+  renderSearch();
+  const urls = ['backend/charts/top-chords.json'];
+  if (navigator.onLine) urls.push('api/top-chords', chartUrl);
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, {cache:'no-store', credentials:'omit', signal:AbortSignal.timeout(9000)});
+      if (!response.ok) continue;
+      const body = await response.text();
+      const value = url === chartUrl ? {source:chartUrl, retrieved:new Date().toISOString(), rows:parseChart(body)} : JSON.parse(body);
+      if (!validChart(value)) continue;
+      if (generation !== chartGeneration) return;
+      adoptChart(value);
+      try { localStorage.setItem(chartCache, JSON.stringify({source:chartUrl,retrieved:chartDate,rows:chart})); } catch {}
+      renderSearch();
+      if (url !== urls[0]) break;
+    } catch {}
+  }
+  if (generation === chartGeneration) {
+    chartLoading = false;
+    if (!listChosen) topList = chart.length > 0;
+    renderSearch();
+  }
+}
+window.addEventListener('online', refreshChart);
+window.addEventListener('offline', refreshChart);
 
 function chordControl(chord, interactive) {
   interactive = interactive && chord !== 'N.C.';
@@ -306,8 +481,28 @@ function makeChordSheet(source, transformChord = value => value, interactive = f
 
 function renderSheet() {
   elements.key.value = transposeChord(currentSong.key);
+  elements['card-key'].textContent = elements.key.value;
   elements.reset.disabled = semitones === 0;
-  elements.sheet.replaceChildren(makeChordSheet(currentSong.sheet, transposeChord, !lyricsOnly, lyricsOnly));
+  const content = makeChordSheet(currentSong.sheet, transposeChord, !lyricsOnly, lyricsOnly);
+  const sections = document.createDocumentFragment();
+  let card, tabLines;
+  for (const line of [...content.children]) {
+    if (!card || line.tagName === 'H2') {
+      card = element('div', 'sheet-section');
+      sections.append(card);
+    }
+    if (line.classList.contains('chord-line') && /^\s*[eEADGB]\s*\|[-|0-9xXhHpPbBrR/\\~ ]+/.test(line.textContent)) {
+      if (!tabLines) {
+        tabLines = element('pre', 'tab-lines');
+        card.append(tabLines);
+      }
+      tabLines.append(document.createTextNode(line.textContent + '\n'));
+    } else {
+      tabLines = undefined;
+      card.append(line);
+    }
+  }
+  elements.sheet.replaceChildren(sections);
   const names = [...new Set(currentSong.sheet.split(/\r?\n/).flatMap(line => {
     const chordRow = prefixedChordRow(line);
     if (chordRow !== undefined) return chordRow.match(/\S+/g) || [];
@@ -329,8 +524,7 @@ function openSong(song) {
   showTool('book');
   pauseScroll();
   currentSong = song;
-  elements['art-credit'].hidden = true;
-  attachSongArtwork(elements['current-art'], song, elements['art-credit']);
+  elements['current-art'].textContent = Array.from(song.title.trim()).slice(0, 2).join('').toUpperCase();
   elements['song-search'].value = '';
   renderSongSearch();
   lyricsOnly = false;
@@ -340,7 +534,15 @@ function openSong(song) {
   elements['song-setlist-status'].hidden = true;
   semitones = 0;
   elements.title.textContent = song.title;
-  elements.artist.textContent = songCredit(song);
+  elements.title.title = song.title;
+  elements.artist.replaceChildren();
+  songArtists(song).forEach((name, index) => {
+    if (index) elements.artist.append(', ');
+    const link = element('button', 'artist-link', name);
+    link.onclick = () => openArtist(name);
+    elements.artist.append(link);
+  });
+  rememberSong(song.id);
   elements["original-key"].textContent = song.key;
   renderSheet();
   renderRecommendations(song);
@@ -421,6 +623,7 @@ function returnToLibrary() {
   elements.song.hidden = true;
   resetYouTube();
   elements.library.hidden = false;
+  renderSearch();
   elements.search.focus();
   window.scrollTo(0, 0);
 }
@@ -468,11 +671,16 @@ document.addEventListener('visibilitychange', () => {
 function resetYouTube() {
   elements['youtube-frame'].replaceChildren();
   elements['song-youtube'].hidden = true;
-  const videoId = !elements.song.hidden && navigator.onLine && youtubeVideoId(currentSong?.youtubeUrl);
-  elements['youtube-load'].hidden = !videoId;
-  elements['youtube-link'].hidden = !videoId;
+  const videoId = !elements.song.hidden && youtubeVideoId(currentSong?.youtubeUrl);
+  elements['youtube-load'].hidden = !videoId || !navigator.onLine;
+  const link = elements['youtube-link'];
+  link.hidden = elements.song.hidden || !currentSong;
+  link.target = '_blank';
+  link.title = videoId ? 'Watch on YouTube' : 'Search YouTube for this song';
+  link.setAttribute('aria-label', link.title);
   for (const id of ['youtube-link', 'youtube-fallback']) {
     if (videoId) elements[id].href = 'https://www.youtube.com/watch?v=' + videoId;
+    else if (id === 'youtube-link' && currentSong) elements[id].href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(currentSong.title + ' ' + songCredit(currentSong));
     else elements[id].removeAttribute('href');
   }
 }
@@ -501,6 +709,7 @@ window.addEventListener('offline', resetYouTube);
 
 renderSearch();
 const catalogReady = loadCatalog();
+refreshChart();
 
 new ResizeObserver(entries => {
   document.documentElement.style.setProperty('--header-height', entries[0].target.offsetHeight + 'px');

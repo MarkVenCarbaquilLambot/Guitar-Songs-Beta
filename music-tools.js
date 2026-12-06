@@ -428,17 +428,27 @@ function scalePitches(root, type) {
 
 function renderNeck(table, lastFret, addNote, firstFret = 1) {
   table.replaceChildren();
+  const frets = [0];
+  for (let fret = firstFret; fret <= lastFret; fret++) frets.push(fret);
+  table.style.setProperty('--neck-columns', frets.length + 1);
   const body = table.createTBody();
-  for (let fret = 0; fret <= lastFret; fret = fret === 0 ? firstFret : fret + 1) {
+  for (let string = guitarMidi.length - 1; string >= 0; string--) {
     const row = body.insertRow();
-    const number = element('th', '', fret === 0 ? 'Open' : String(fret));
-    number.scope = 'row';
-    row.append(number);
-    guitarMidi.forEach((open, string) => {
+    const label = element('th', '', ['E','A','D','G','B','e'][string]);
+    label.scope = 'row';
+    row.append(label);
+    for (const fret of frets) {
       const cell = row.insertCell();
-      cell.style.setProperty('--wire', [5, 4, 3, 2, 1.5, 1][string] + 'px');
-      addNote(cell, open + fret, string, fret);
-    });
+      cell.style.setProperty('--wire', (1 + (5 - string) * .28) + 'px');
+      addNote(cell, guitarMidi[string] + fret, string, fret);
+    }
+  }
+  const labels = table.createTFoot().insertRow();
+  labels.append(element('th'));
+  for (const fret of frets) {
+    const label = element('th', '', fret === 0 ? 'Open' : String(fret));
+    label.scope = 'col';
+    labels.append(label);
   }
 }
 function renderScale() {
@@ -819,6 +829,8 @@ function handleAndroidBack() {
     showTool(previousTools.pop() || 'book', false);
   } else if (!elements.song.hidden) {
     returnToLibrary();
+  } else if (selectedArtist) {
+    setBrowseMode(true);
   } else {
     return false;
   }

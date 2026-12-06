@@ -329,7 +329,7 @@ function renderChordReference(names) {
   section.hidden = !names.length;
   const list = elements['song-chord-buttons'];
   list.replaceChildren();
-  for (const name of names.slice(0, 3)) list.append(chordDiagram(name));
+  for (const name of names.slice(0, 5)) list.append(chordDiagram(name));
   elements['all-chords'].onclick = () => showChordDiagrams(names, 'Chords in this song');
 }
 
@@ -475,7 +475,7 @@ function mountChordLibrary(panel) {
     const first = Math.max(...fretted) <= 5 ? 1 : Math.min(...fretted);
     const neck = element('table');
     neck.id = 'browse-board';
-    neck.setAttribute('aria-label', chordName + ' fingering, low E to high E');
+    neck.setAttribute('aria-label', chordName + ' fingering, high E to low E');
     renderNeck(neck, Math.max(first + 3, ...fretted), (cell, midi, string, fret) => {
       if (fret === 0 && shape[string] < 0) {
         cell.append(element('span', 'muted-string', '×'));

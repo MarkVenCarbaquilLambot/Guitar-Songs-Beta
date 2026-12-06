@@ -16,7 +16,10 @@
       });
     }
     await navigator.serviceWorker.ready;
-    if (await catalogReady) label.textContent = 'Ready offline';
+    if (await catalogReady) {
+      label.textContent = '';
+      label.hidden = true;
+    }
   } catch {
     label.textContent = 'Offline copy unavailable. Check storage and reload while online.';
   }

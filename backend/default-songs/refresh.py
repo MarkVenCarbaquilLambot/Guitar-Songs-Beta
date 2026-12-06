@@ -25,11 +25,15 @@ for folder in (HERE / 'set-a', HERE / 'set-b'):
     manifest.write_text(json.dumps(dict(count=count, parts=[p.name for p in parts],
                                        workbooks=[p.name for p in books]), indent=2) + '\n', encoding='utf-8')
     files.extend(p.relative_to(ROOT).as_posix() for p in [manifest, *parts, *books])
-art = ROOT / 'backend' / 'artwork'
-assets = sorted(p for p in art.iterdir() if p.is_file() and p.suffix.lower() in {'.jpg','.jpeg','.png','.webp'})
-index = art / 'index.json'
-index.write_text(json.dumps([p.name for p in assets], ensure_ascii=False), encoding='utf-8')
-files.extend(p.relative_to(ROOT).as_posix() for p in [index, *assets])
+for folder_name in ('artwork', 'artist-folder'):
+    art = ROOT / 'backend' / folder_name
+    assets = sorted(p for p in art.iterdir() if p.is_file() and p.suffix.lower() in {'.jpg','.jpeg','.png','.webp'})
+    index = art / 'index.json'
+    index.write_text(json.dumps([p.name for p in assets], ensure_ascii=False), encoding='utf-8')
+    files.extend(p.relative_to(ROOT).as_posix() for p in [index, *assets])
+snapshot = ROOT / 'backend/charts/top-chords.json'
+if snapshot.exists():
+    files.append(snapshot.relative_to(ROOT).as_posix())
 digest = hashlib.sha256()
 for name in sorted(files):
     digest.update(name.encode())

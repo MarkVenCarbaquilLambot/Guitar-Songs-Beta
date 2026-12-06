@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="song-import-endpoint" content="">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#121212">
   <title>Guitar Songs Beta V2.2</title>
@@ -13,10 +12,10 @@
   <script defer src="workbook.js"></script>
   <script defer src="catalog-database.js"></script>
   <script defer src="artwork.js"></script>
+  <script defer src="songbook-docx.js"></script>
   <script defer src="app.js"></script>
   <script defer src="setlists.js"></script>
   <script defer src="song-editor.js"></script>
-  <script defer src="link-import.js"></script>
   <script defer src="music-tools.js"></script>
   <script defer src="offline.js"></script>
 </head>
@@ -49,8 +48,12 @@
   <main class="shell">
     <div id="book-page">
     <section id="library">
-      <div class="library-hero"><div class="library-heading"><h1>Songbook</h1></div>
-      <div class="search-bar">
+      <div class="library-hero"><div class="library-heading">
+        <div class="floating-notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♩</i><i>♪</i><i>♫</i></div>
+        <div class="catalog-modes"><span class="catalog-label">Guitar catalog</span><div class="browse-modes" aria-label="Browse by" role="group"><button id="sort-song" aria-pressed="true">Songs</button><button id="sort-artist" aria-pressed="false">Artists</button></div></div>
+        <div id="artist-heading" hidden><button id="artists-back">‹ All Artists</button><div class="artist-profile"><span id="artist-avatar" aria-hidden="true"></span><div><span class="catalog-label">Artist</span><h1 id="artist-name" tabindex="-1"></h1></div></div></div>
+        <p id="status" role="status"></p></div>
+      <div class="catalog-search"><div class="search-bar">
         <input id="search" type="search" aria-label="Search by song title or artist" placeholder="Search by song title or artist" autocomplete="off">
       </div>
       <div class="song-filters" role="group" aria-label="Browse the songbook">
@@ -58,9 +61,10 @@
           <label class="lyrics-switch"><input id="search-lyrics" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span>Search by lyrics</label></div>
       </div>
 
-      </div>
+      </div></div>
       <p id="offline-status" class="muted" role="status">Preparing offline copy…</p>
-      <p id="status" role="status"></p>
+      <div class="browse-lists" role="group" aria-label="Catalog lists"><button id="top-list" aria-pressed="true">Top 100 Songs</button><button id="primary-list" aria-pressed="false">All Songs</button><button id="recent-list" aria-pressed="false">Most Recent</button><h2 id="artist-songs-heading" hidden></h2></div>
+      <p id="chart-note" class="muted" role="status" hidden></p>
       <ul id="results" class="song-list" aria-label="Songs"></ul>
       <nav id="catalog-pagination" aria-label="Catalog pages" hidden>
         <button id="catalog-previous" type="button">Previous</button>
@@ -99,8 +103,8 @@
         <a id="youtube-link" class="icon-button" aria-label="Watch on YouTube" title="Watch on YouTube" rel="noopener noreferrer" hidden><svg aria-hidden="true"><use href="#icon-youtube"/></svg></a>
         <button id="youtube-load" class="icon-button" type="button" aria-label="Open YouTube player" title="Open YouTube player" aria-controls="song-youtube" hidden><svg aria-hidden="true"><use href="#icon-player"/></svg></button>
       </div>
-      <div class="song-identity"><span id="current-art" class="current-art"></span><div>      <h1 id="title" tabindex="-1"></h1>
-      <p id="artist" class="artist"></p>
+      <div class="song-identity"><span id="current-art" class="current-art" aria-hidden="true"></span><div>      <h1 id="title" tabindex="-1"></h1>
+      <div class="song-byline"><p id="artist" class="artist"></p><span class="card-key"> · Key: <strong id="card-key"></strong></span></div>
       <p class="original-key muted">Original key <strong id="original-key"></strong></p>
 </div></div></div>
       <div class="song-setlist">
@@ -116,7 +120,6 @@
         <button type="button" id="song-top" aria-label="Go to top" title="Go to top">↑</button>
         <button type="button" id="song-bottom" aria-label="Go to bottom" title="Go to bottom">↓</button>
       </nav>
-      <p id="art-credit" class="muted" hidden></p>
       <section id="song-chords" class="chord-reference" hidden>
         <div class="section-head"><h2>Chords in this song</h2><button id="all-chords" type="button">View all chords</button></div>
         <div id="song-chord-buttons" class="diagram-grid diagram-preview"></div>
@@ -350,12 +353,6 @@
       <h2 id="song-editor-title">Add song</h2>
       <form method="dialog"><button type="submit" aria-label="Close song editor">×</button></form>
     </div>
-    <details id="link-import"><summary>Import from a link or Excel URL list</summary>
-      <label>Chord page URL <input type="url" id="chart-url" placeholder="https://…" /></label>
-      <button type="button" id="scan-url">Fill song fields</button>
-      <label>Import chord page URLs from Excel <input type="file" id="url-workbook" accept=".xlsx"></label>
-      <p id="link-status" role="status"></p>
-    </details>
     <form id="song-editor-form" class="account-form">
       <div id="song-editor-artist-field">
         <label>Artist <input id="song-editor-artist" type="text" required maxlength="32767" autocomplete="off" aria-controls="artist-suggestions"></label>
@@ -403,6 +400,7 @@
       <button id="add-song" type="button" disabled aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-song-add"/></svg><span>Add song</span></button>
       <button id="upload-songs" type="button" disabled><svg aria-hidden="true"><use href="#icon-upload"/></svg><span>Upload Excel</span></button>
       <button id="download-songs" type="button" disabled><svg aria-hidden="true"><use href="#icon-download"/></svg><span>Download Excel</span></button>
+      <button id="download-word" type="button" disabled><svg aria-hidden="true"><use href="#icon-download"/></svg><span>Download Word (.docx)</span></button>
       <input id="song-workbook-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
     </div>
     <h3>Appearance</h3>
@@ -470,7 +468,7 @@
       <h3>Practice with the metronome</h3>
       <p>Drag the dial, use − / +, or tap the hand icon to set the tempo. Tap the time signature pill to change beats per bar, then press Play.</p>
       <h3>Watch a linked video</h3>
-      <p>When a song has a YouTube link and you’re online, tap <svg aria-hidden="true"><use href="#icon-player"/></svg> the headphones icon to show the video below the song. Use Play, Pause, and the progress bar in the YouTube player. If the video can’t play inside the app, use <svg aria-hidden="true"><use href="#icon-youtube"/></svg> the YouTube icon or <strong>Watch on YouTube</strong> below the video.</p>
+      <p>The YouTube icon searches for the song title and artist. When a song has a saved video link and you’re online, tap <svg aria-hidden="true"><use href="#icon-player"/></svg> the headphones icon to show the video below the song. Use Play, Pause, and the progress bar in the YouTube player. If the video can’t play inside the app, use <svg aria-hidden="true"><use href="#icon-youtube"/></svg> the YouTube icon or <strong>Watch on YouTube</strong> below the video.</p>
       <h3>Add or edit songs</h3>
       <p>Open <svg aria-hidden="true"><use href="#icon-settings"/></svg> <strong>Settings</strong> and tap <svg aria-hidden="true"><use href="#icon-song-add"/></svg> <strong>Add song</strong>, or open a song and tap <svg aria-hidden="true"><use href="#icon-edit"/></svg> <strong>Edit Song</strong>. Enter the primary artist, title, original key, and chord sheet. For a collaboration, enter each additional artist on a separate line. The YouTube video URL is optional. Tap <strong>Save song</strong> when finished.</p>
       <p>Put a chord before its lyric, as in <code>[G]First line</code>. For chords above a lyric, type <code>&gt; G D Em C</code> on the line before the lyric. You can also use <code>&lt;G D Em C&gt;</code> for a chord-only line. Use <code>{Verse 1}</code> for a section heading.</p>

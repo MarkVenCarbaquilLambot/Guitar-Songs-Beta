@@ -34,10 +34,6 @@ async function persistSongs(songs, upload) {
 }
 
 function openSongEditor(song) {
-  elements['link-import'].hidden = Boolean(song);
-  elements['link-import'].open = false;
-  elements['link-status'].textContent = '';
-  elements['chart-url'].value = '';
   pauseScroll();
   editedSong = song;
   editorForm.reset();
@@ -280,7 +276,11 @@ importSave.addEventListener('click', async () => {
 });
 
 const exportScope = elements['export-scope'];
-elements['download-songs'].addEventListener('click', () => {
+let exportWord = false;
+function openExport(word) {
+  exportWord = word;
+  elements['export-title'].textContent = word ? 'Download Word songbook' : 'Download Excel';
+  elements['export-confirm'].textContent = word ? 'Download songbook (.docx)' : 'Download workbook';
   elements['appearance-dialog']?.close();
   const latestOption = exportScope.querySelector('[value="latest"]');
   latestOption.disabled = !latestUpload;
@@ -288,30 +288,46 @@ elements['download-songs'].addEventListener('click', () => {
   elements['export-hint'].textContent = latestUpload ? 'Latest upload: ' + latestUpload.name :
     'Import a workbook to enable the latest-upload option.';
   elements['workbook-export'].showModal();
-});
-elements['export-confirm'].addEventListener('click', () => {
+}
+elements['download-songs'].onclick = () => openExport(false);
+elements['download-word'].onclick = () => openExport(true);
+elements['export-confirm'].addEventListener('click', async () => {
+  const word = exportWord;
+  const scope = exportScope.value;
+  const confirm = elements['export-confirm'];
+  confirm.disabled = true;
+  exportScope.disabled = true;
   try {
     const latestOnly = exportScope.value === 'latest';
     const byId = latestOnly && new Map(catalog.songs.map(song => [song.id, song]));
     const songs = latestOnly ? latestUpload.ids.map(id => byId.get(id)).filter(Boolean) :
       catalog.songs.filter(song => exportScope.value === 'all' || song.defaultSet === exportScope.value);
-    const lists = readLocalSetLists().filter(list => !latestOnly || latestUpload.listIds.includes(list.id));
-    const blob = makeSongWorkbook(songs, lists);
+    if (word && !songs.length) throw new Error('No songs in this selection.');
+    const lists = word ? [] : readLocalSetLists().filter(list => !latestOnly || latestUpload.listIds.includes(list.id));
+    let blob;
+    if (word) {
+      blob = await makeWordSongbook(songs, progress => {
+        elements['export-hint'].textContent = 'Preparing songbook · ' + progress;
+      });
+    } else blob = makeSongWorkbook(songs, lists);
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = latestOnly ? 'latest-upload.xlsx' : 'song-catalog-' + exportScope.value + '.xlsx';
+    link.download = (latestOnly ? 'latest-upload' : (word ? 'guitar-songbook-' : 'song-catalog-') + scope) + (word ? '.docx' : '.xlsx');
     link.click();
     elements['workbook-export'].close();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (error) {
-    showCatalogStatus('Could not export workbook. ' + error.message);
+    elements['export-hint'].textContent = 'Could not export ' + (word ? 'songbook' : 'workbook') + '. ' + error.message;
+  } finally {
+    confirm.disabled = false;
+    exportScope.disabled = false;
   }
 });
 
 catalogReady.then(loaded => {
   if (!loaded) return;
-  for (const id of ['add-song', 'edit-song', 'delete-song', 'upload-songs', 'download-songs']) {
+  for (const id of ['add-song', 'edit-song', 'delete-song', 'upload-songs', 'download-songs', 'download-word']) {
     elements[id].disabled = false;
   }
 });
