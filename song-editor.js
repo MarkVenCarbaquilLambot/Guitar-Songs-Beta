@@ -277,6 +277,30 @@ importSave.addEventListener('click', async () => {
 
 const exportScope = elements['export-scope'];
 let exportWord = false;
+let exportGroups = [];
+function scopedExportSongs() {
+  const scope = exportScope.value;
+  if (scope === 'latest') {
+    const ids = new Set(latestUpload?.ids || []);
+    return catalog.songs.filter(song => ids.has(song.id));
+  }
+  return catalog.songs.filter(song => scope === 'all' || song.defaultSet === scope);
+}
+function showExportArtists() {
+  const select = elements['export-artist'];
+  const query = normalizeSearch(elements['export-artist-search'].value);
+  const matches = exportGroups.filter(group => normalizeSearch(group.name).includes(query));
+  select.replaceChildren(...(query ? [] : [new Option('All artists','')]));
+  for (const group of matches) select.add(new Option(group.name + ' (' + group.count + ')',songIdentity(group.name)));
+  elements['export-confirm'].disabled = query && !matches.length;
+}
+function refreshExportArtists() {
+  exportGroups = artistGroups(scopedExportSongs(), '');
+  elements['export-artist-search'].value = '';
+  showExportArtists();
+}
+exportScope.onchange = refreshExportArtists;
+elements['export-artist-search'].oninput = showExportArtists;
 function openExport(word) {
   exportWord = word;
   elements['export-title'].textContent = word ? 'Download Word songbook' : 'Download Excel';
@@ -285,6 +309,7 @@ function openExport(word) {
   const latestOption = exportScope.querySelector('[value="latest"]');
   latestOption.disabled = !latestUpload;
   exportScope.value = 'all';
+  refreshExportArtists();
   elements['export-hint'].textContent = latestUpload ? 'Latest upload: ' + latestUpload.name :
     'Import a workbook to enable the latest-upload option.';
   elements['workbook-export'].showModal();
@@ -296,14 +321,15 @@ elements['export-confirm'].addEventListener('click', async () => {
   const scope = exportScope.value;
   const confirm = elements['export-confirm'];
   confirm.disabled = true;
-  exportScope.disabled = true;
+  for (const control of [exportScope,elements['export-artist'],elements['export-artist-search']]) control.disabled = true;
   try {
     const latestOnly = exportScope.value === 'latest';
-    const byId = latestOnly && new Map(catalog.songs.map(song => [song.id, song]));
-    const songs = latestOnly ? latestUpload.ids.map(id => byId.get(id)).filter(Boolean) :
-      catalog.songs.filter(song => exportScope.value === 'all' || song.defaultSet === exportScope.value);
+    const artist = elements['export-artist'].value;
+    const songs = scopedExportSongs().filter(song => !artist || songArtists(song).some(name => songIdentity(name) === artist));
     if (word && !songs.length) throw new Error('No songs in this selection.');
-    const lists = word ? [] : readLocalSetLists().filter(list => !latestOnly || latestUpload.listIds.includes(list.id));
+    const ids = new Set(songs.map(song => song.id));
+    const lists = word ? [] : readLocalSetLists().filter(list => (!latestOnly || latestUpload.listIds.includes(list.id)) &&
+      (!artist || list.songIds.some(id => ids.has(id))));
     let blob;
     if (word) {
       blob = await makeWordSongbook(songs, progress => {
@@ -313,7 +339,7 @@ elements['export-confirm'].addEventListener('click', async () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = (latestOnly ? 'latest-upload' : (word ? 'guitar-songbook-' : 'song-catalog-') + scope) + (word ? '.docx' : '.xlsx');
+    link.download = (latestOnly ? 'latest-upload' : (word ? 'guitar-songbook-' : 'song-catalog-') + scope) + (artist ? '-' + artist.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0,80) : '') + (word ? '.docx' : '.xlsx');
     link.click();
     elements['workbook-export'].close();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -321,7 +347,7 @@ elements['export-confirm'].addEventListener('click', async () => {
     elements['export-hint'].textContent = 'Could not export ' + (word ? 'songbook' : 'workbook') + '. ' + error.message;
   } finally {
     confirm.disabled = false;
-    exportScope.disabled = false;
+    for (const control of [exportScope,elements['export-artist'],elements['export-artist-search']]) control.disabled = false;
   }
 });
 

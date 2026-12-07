@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#121212">
-  <title>Guitar Songs Beta V2.2</title>
+  <title>Guitar Songs Beta 2.4</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="appearance.js"></script>
@@ -17,6 +17,9 @@
   <script defer src="setlists.js"></script>
   <script defer src="song-editor.js"></script>
   <script defer src="music-tools.js"></script>
+  <script defer src="practice.js"></script>
+  <script defer src="study.js"></script>
+  <link rel="stylesheet" href="study.css">
   <script defer src="offline.js"></script>
 </head>
 <body>
@@ -25,6 +28,9 @@
     <symbol id="icon-tab-tuner" viewBox="0 0 24 24"><path d="M8 3v7a4 4 0 0 0 8 0V3m-4 11v7m-3 0h6M4 5v4m16-4v4"/></symbol>
     <symbol id="icon-tab-chords" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM10 3v18m4-18v18M5 9h14M5 15h14"/><circle cx="10" cy="6" r="1.4" fill="currentColor"/><circle cx="14" cy="12" r="1.4" fill="currentColor"/></symbol>
     <symbol id="icon-tab-metronome" viewBox="0 0 24 24"><path d="M9 3h6l5 18H4L9 3Zm1 14h4m-2-3 7-9"/><path d="m16 7 3 2"/></symbol>
+    <symbol id="icon-tools" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6"/></symbol>
+    <symbol id="icon-learn" viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-3v8"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="M7 6h10q3 0 4 5l1 6q0 4-3 2l-4-3H9l-4 3q-3 2-3-2l1-6q1-5 4-5zM6 11h5m-2.5-2.5v5M16 10h1m1 3h1"/></symbol>
     <symbol id="icon-settings" viewBox="0 0 24 24"><path d="m9.5 3-.6 2.2-2 .9-2.1-.7-2 3.4 1.6 1.6v3.2l-1.6 1.6 2 3.4 2.1-.7 2 .9.6 2.2h5l.6-2.2 2-.9 2.1.7 2-3.4-1.6-1.6v-3.2l1.6-1.6-2-3.4-2.1.7-2-.9-.6-2.2Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m3 17 0 4 4-1L20 7l-4-4L3 17Zm10-11 4 4"/></symbol>
     <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
@@ -138,7 +144,8 @@
     </section>
     </div>
 
-    <section id="tuner-page" hidden aria-labelledby="tuner-heading">
+<section id="tools-page" hidden><div class="page-line"><h1 id="tools-heading" tabindex="-1">Tools</h1></div><div class="hub-grid"><button class="hub-card" data-open="tuner"><span class="card-top"><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-tab-tuner"/></svg></span><small id="tuner-badge" class="badge"></small></span><strong>Tuner</strong><span class="card-copy">Reference pitch and interactive string tuning</span></button><button class="hub-card" data-open="metronome"><span class="card-top"><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-tab-metronome"/></svg></span><small id="metronome-badge" class="badge"></small></span><strong>Metronome</strong><span class="card-copy">Precision click track with tap tempo and accents</span></button></div></section><section id="play-page" hidden><div class="page-line"><h1 id="play-heading" tabindex="-1">Play</h1><div id="play-stats" class="badges"></div></div><div class="hub-grid"><button class="hub-card" data-open="quiz"><span class="card-top"><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-tab-chords"/></svg></span><small id="quiz-badge" class="badge">10 rounds</small></span><strong>Chord Quiz</strong><span class="card-copy">Read the fretboard diagram and identify the chord shape.</span><span class="card-foot" id="quiz-stage"></span></button><button class="hub-card" data-open="draw"><span class="card-top"><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-edit"/></svg></span><small id="draw-badge" class="badge">10 rounds</small></span><strong>Draw Chord</strong><span class="card-copy">Tap notes directly onto the interactive fretboard.</span><span class="card-foot" id="draw-stage"></span></button><button class="hub-card" data-open="ear"><span class="card-top"><span class="icon-tile"><svg aria-hidden="true"><use href="#icon-player"/></svg></span><small id="ear-badge" class="badge">10 rounds</small></span><strong>Chord Ear Training</strong><span class="card-copy">Listen to the strummed voicing and name the chord.</span><span class="card-foot" id="ear-stage"></span></button></div></section><section id="practice-page" hidden><div class="page-line"><button data-open="play">‹ Play</button><span id="round-score" class="badges"></span></div><div class="page-line"><h1 id="practice-heading" tabindex="-1"></h1><strong id="round-meta"></strong></div><div id="round-track"></div><p id="stage-help">Answer all 10 chords correctly to unlock the next stage.</p><div id="practice-panel" class="music-card"></div></section>
+    <section id="tuner-page" hidden aria-labelledby="tuner-heading"><button data-open="tools">‹ Tools</button>
       <div class="tuner-shell">
         <div class="tuner-topbar">
           <div class="tuner-preset-wrap">
@@ -257,9 +264,11 @@
     </section>
 
     <section id="chords-page" hidden aria-labelledby="chords-heading">
-      <h1 id="chords-heading" tabindex="-1">Chord and Scales Diagram</h1>
-      <section class="music-card" aria-labelledby="scale-heading">
-        <h2 id="scale-heading">Scale Fretboard</h2>
+      <div class="page-line"><h1 id="chords-heading" tabindex="-1">Learn</h1><div class="badges"><span class="badge">3 guided courses</span><button id="jump-lab">Interactive Theory Lab</button></div></div>
+      <div class="page-line"><h2>Learning Courses</h2><button id="all-courses" hidden>All courses</button></div><div id="courses"></div>
+      <div class="page-line lab-heading" id="lab-heading"><h2>Interactive Fretboard Lab</h2><div class="lab-tabs" aria-label="Choose a lab"><button data-lab="scale">Scale Fretboard</button><button data-lab="reverse">Reverse Lookup</button><button data-lab="browse">Browse Chords</button></div></div>
+      <section id="scale-lab" class="music-card lab-card" aria-labelledby="scale-heading">
+        <h2 id="scale-heading">Scale Fretboard</h2><p class="muted">Tap any note dot on the neck to hear its pitch.</p>
         <div class="scale-controls">
           <label for="scale-root">Root</label>
           <select id="scale-root"></select>
@@ -272,24 +281,20 @@
         </div>
 
       </section>
-      <div class="music-card">
-        <h2>Reverse Chord Lookup</h2>
+      <div class="music-card lab-card" id="reverse-lab" hidden>
+        <div class="page-line"><h2>Reverse Chord Lookup</h2><button id="reset-reverse">Reset</button></div>
         <p class="muted" id="reverse-help">Tap a fret to select it, or tap it again to mute that string. You can also enter frets from low E to high e. Use 0 for open strings and X for muted strings. Lookup uses standard tuning.</p>
-        <div class="fretboard-scroll"><table id="reverse-board" aria-label="Select frets for reverse chord lookup"></table></div>
-        <form id="reverse-chord-form">
-          <div id="reverse-frets" class="string-grid" aria-describedby="reverse-help"></div>
-          <button id="play-reverse" class="round-play" type="submit" aria-label="Play selected strings" title="Play selected strings" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z"/></svg></button>
-        </form>
-        <p id="reverse-status" role="status" hidden></p>
-        <div id="reverse-results" class="chord-library-grid"></div>
+        <div class="detected"><div><small>Detected chord</small><p id="reverse-status" role="status"></p><div id="reverse-results" class="chord-library-grid"></div></div><button class="accent" id="play-reverse" form="reverse-chord-form" type="submit" disabled>▶ Strum shape</button></div>
+        <div class="fretboard-scroll" tabindex="0"><table id="reverse-board" aria-label="Select frets for reverse chord lookup"></table></div>
+        <form id="reverse-chord-form"><div id="reverse-frets" class="string-grid" aria-describedby="reverse-help"></div></form>
       </div>
-      <section class="music-card" aria-labelledby="browse-heading"><h2 id="browse-heading">Browse Chords</h2>
+      <section id="browse-lab" class="music-card lab-card" aria-labelledby="browse-heading" hidden><h2 id="browse-heading">Browse Chords</h2>
         <button id="search-chord-name" type="button">Search by chord name</button>
         <div id="chord-browser"></div>
       </section>
     </section>
 
-    <section id="metronome-page" hidden aria-labelledby="metronome-heading">
+    <section id="metronome-page" hidden aria-labelledby="metronome-heading"><button data-open="tools">‹ Tools</button>
       <h1 id="metronome-heading" class="visually-hidden" tabindex="-1">Metronome</h1>
       <div class="metronome-shell">
         <div class="metronome-bpm-header">
@@ -339,9 +344,9 @@
   <nav class="bottom-nav" aria-label="Guitar tools">
     <div class="shell">
       <button type="button" data-page="book" aria-controls="book-page" aria-current="page" aria-label="Song Book" title="Song Book"><svg aria-hidden="true"><use href="#icon-tab-book"/></svg><span>Songbook</span></button>
-      <button type="button" data-page="tuner" aria-controls="tuner-page" aria-label="Guitar Tuner" title="Guitar Tuner"><svg aria-hidden="true"><use href="#icon-tab-tuner"/></svg><span>Tuner</span></button>
-      <button type="button" data-page="chords" aria-controls="chords-page" aria-label="Chord and Scales Diagram" title="Chord and Scales Diagram"><svg aria-hidden="true"><use href="#icon-tab-chords"/></svg><span>Chords</span></button>
-      <button type="button" data-page="metronome" aria-controls="metronome-page" aria-label="Metronome" title="Metronome"><svg aria-hidden="true"><use href="#icon-tab-metronome"/></svg><span>Metronome</span></button>
+      <button type="button" data-page="tools" aria-controls="tools-page" aria-label="Tools" title="Tools"><svg aria-hidden="true"><use href="#icon-tools"/></svg><span>Tools</span></button>
+      <button type="button" data-page="chords" aria-controls="chords-page" aria-label="Learn" title="Learn"><svg aria-hidden="true"><use href="#icon-learn"/></svg><span>Learn</span></button>
+      <button type="button" data-page="play" aria-controls="play-page" aria-label="Play" title="Play"><svg aria-hidden="true"><use href="#icon-play"/></svg><span>Play</span></button>
     </div>
   </nav>
   <dialog id="delete-banner" class="app-dialog" aria-labelledby="delete-question">
@@ -376,6 +381,7 @@
     <div class="dialog-head"><h2 id="export-title">Download Excel</h2><form method="dialog"><button aria-label="Close download options">×</button></form></div>
     <div class="account-form">
       <label>Songs to export <select id="export-scope"><option value="A">Set A only</option><option value="B">Set B only</option><option value="all">All Sets (including personal songs)</option><option value="latest">Latest Excel upload only</option></select></label>
+      <label>Artist catalog <input id="export-artist-search" type="search" placeholder="Find an artist"></label><label>Artist <select id="export-artist"></select></label>
       <p class="muted" id="export-hint"></p>
       <button id="export-confirm" type="button" class="accent">Download workbook</button>
     </div>
@@ -451,7 +457,7 @@
     <div class="dialog-head"><h2 id="manual-title">User manual</h2><form method="dialog"><button type="submit" aria-label="Close user manual">×</button></form></div>
     <div class="manual-content">
       <h3>Switch tools</h3>
-<p><svg aria-hidden="true"><use href="#icon-tab-book"/></svg> <strong>Song Book</strong> Browse and manage songs.</p><p><svg aria-hidden="true"><use href="#icon-tab-tuner"/></svg> <strong>Guitar Tuner</strong> Tune each string.</p><p><svg aria-hidden="true"><use href="#icon-tab-chords"/></svg> <strong>Chord and Scales Diagram</strong> Explore fingerings and scales.</p><p><svg aria-hidden="true"><use href="#icon-tab-metronome"/></svg> <strong>Metronome</strong> Set a practice tempo.</p><p>Tap Songbook in the bottom navigation to return from an open song.</p>
+<p>Songbook opens your catalog. Tools contains Tuner and Metronome. Learn opens the chord and scale library. Play offers three chord games with 20 stages each.</p>
       <p><svg aria-hidden="true"><use href="#icon-donate"/></svg> Opens Donate &amp; App Downloads. <svg aria-hidden="true"><use href="#icon-manual"/></svg> Opens this manual.</p>
       <h3>Find a song</h3>
       <p>Search the Songbook by title or artist, or select <strong>Search by lyrics</strong> and enter a phrase. Collaborations appear under each credited artist. On a song page, use the search field above the title to open your next song.</p>

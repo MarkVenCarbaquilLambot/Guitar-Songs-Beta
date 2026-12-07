@@ -1,4 +1,4 @@
-# Guitar Songs Beta V2.3
+# Guitar Songs Beta 2.4
 
 ## Local test
 
@@ -45,3 +45,13 @@ See [Managing the default songs](backend/default-songs/README.md) for Set A, Set
 Portraits in backend/artist-folder take priority in artist pages, song lists and the song toolbar. Name a file for the artist, such as Olivia Rodrigo.jpg. Run py backend/default-songs/refresh.py after changing images. The existing artwork directory supplies song-specific or artist images when the new folder has no match. Add images in `backend/artwork/` and run `py backend/default-songs/refresh.py` before deploying. Local artwork works offline. When online, the app can look for a free artist portrait on Wikipedia and Wikimedia Commons. Online portraits include source and credit in their image tooltip.
 
 Fresh profiles use dark mode, Set B only, sustain and reverb on, and 150% instrument volume. Set B in this distribution includes 2,933 songs. Enable Set A in Settings to browse the included catalog, or populate Set B with your Set Manager. When updating an existing installation, retain your customized backend/default-songs/set-a and set-b contents and use the new refresh.py to regenerate the offline cache.
+
+## Practice and artist exports
+
+Tools contains the tuner and metronome. Learn contains chord and scale resources. Play offers Chord Quiz, Draw Chord and Chord Ear Training. Each game saves its own stage progress in this browser. Score 10/10 to unlock the next stage.
+
+In Settings, choose Download Excel or Download Word, choose the song set, then search for or select an artist. Collaborations are included. In the Word index, a song title links to its sheet. Word can refresh page references when opening the file.
+
+## Study courses
+
+Open Learn and select a course. Expand a lesson for its explanation, playing exercise and question. A correct answer records completion in this browser. Use Open Lab to try the example on the fretboard or in a game. The Word export uses two columns for the index and song sheets.

@@ -524,7 +524,11 @@ function openSong(song) {
   showTool('book');
   pauseScroll();
   currentSong = song;
-  elements['current-art'].textContent = Array.from(song.title.trim()).slice(0, 2).join('').toUpperCase();
+  const art = elements['current-art'];
+  attachSongArtwork(art, {artist:song.artist, title:''});
+  let hue = 2166136261;
+  for (const char of String(song.id || song.artist + song.title)) hue = Math.imul(hue ^ char.charCodeAt(0), 16777619);
+  art.parentElement.style.setProperty('--song-hue', String((hue >>> 0) % 360));
   elements['song-search'].value = '';
   renderSongSearch();
   lyricsOnly = false;

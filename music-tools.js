@@ -10,13 +10,17 @@ function showTool(page, remember = true) {
   if (activeTool === 'tuner') stopTuner();
   if (activeTool === 'metronome') stopMetronome();
   if (activeTool === 'book') pauseScroll();
+  if (activeTool === 'practice') leavePractice();
+  elements[activeTool + '-page'].hidden = true;
   activeTool = page;
+  elements[page + '-page'].hidden = false;
+  const parent = ['tuner','metronome'].includes(page) ? 'tools' : page === 'practice' ? 'play' : page;
   for (const tab of toolTabs) {
-    const selected = tab.dataset.page === page;
-    elements[tab.getAttribute('aria-controls')].hidden = !selected;
+    const selected = tab.dataset.page === parent;
     if (selected) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
+  if (page === 'tools' || page === 'play') refreshHubCards();
   window.scrollTo(0, 0);
   (elements[page + '-heading'] || elements[elements.song.hidden ? 'search' : 'title'])
     .focus({ preventScroll: true });
@@ -455,7 +459,7 @@ function renderScale() {
   const table = elements['scale-fretboard'];
   const notes = scalePitches(scaleRoot.value, scaleType.value);
   const root = notes.keys().next().value;
-  elements['scale-notes'].textContent = [...notes.values()].join(' · ');
+  elements['scale-notes'].replaceChildren(...[...notes.values()].map(note => element('span','badge',note)));
   table.setAttribute('aria-label', scaleRoot.value + ' ' + scaleType.value + ' on guitar');
   renderNeck(table, 24, (cell, midi, string, fret) => {
     if (!notes.has(midi % 12)) return;
@@ -543,7 +547,7 @@ function updateReverseLookup() {
   const frets = values.map(value => !value || /^x$/i.test(value) ? -1 : Number(value));
   const tones = new Set(frets.flatMap((fret, i) => fret < 0 ? [] : [sharpNotes[(guitarMidi[i] + fret) % 12]]));
   if (tones.size < 2) {
-    status.textContent = tones.size ? 'Selected note: ' + [...tones][0] + '. Add another note to identify a chord.' : 'Select a note to begin.';
+    status.textContent = tones.size ? 'Selected note: ' + [...tones][0] + '. Add another note to identify a chord.' : 'No notes selected';
     return;
   }
   const names = reverseChordNames(frets);

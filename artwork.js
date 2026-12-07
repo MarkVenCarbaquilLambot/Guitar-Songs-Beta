@@ -91,5 +91,6 @@ function attachSongArtwork(cover, song) {
     fallback.src = 'favicon.svg'; fallback.alt = '';
     cover.append(fallback);
   }
-  coverObserver.observe(cover);
+  if (cover.id === 'current-art') fillCover(cover, request).catch(() => {});
+  else coverObserver.observe(cover);
 }
