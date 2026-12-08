@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#121212">
-  <title>Guitar Songs Beta 2.4</title>
+  <title>Guitar Songs Beta 2.6</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="appearance.js"></script>
@@ -14,6 +14,7 @@
   <script defer src="artwork.js"></script>
   <script defer src="songbook-docx.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="qr.js"></script>
   <script defer src="setlists.js"></script>
   <script defer src="song-editor.js"></script>
   <script defer src="music-tools.js"></script>
@@ -49,8 +50,17 @@
     <symbol id="icon-speaker" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></symbol>
   </svg>
   <header class="site-header">
-    <div class="shell header-inner"><button id="brand-home" type="button" aria-label="Open Songbook"><img src="favicon.svg" alt="" width="36" height="36"></button><span>Guitar Songs</span><div class="header-actions"><button id="open-donate" class="icon-button" type="button" aria-label="Donate &amp; Download App" title="Donate &amp; Download App" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-donate"/></svg></button><button id="open-manual" class="icon-button" type="button" aria-label="User manual" title="User manual" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-manual"/></svg></button><button id="theme" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-settings"/></svg></button></div></div>
+    <div class="shell header-inner"><button id="brand-home" type="button" aria-label="Open Songbook"><img src="favicon.svg" alt="" width="36" height="36"></button><span class="brand-title">Guitar Songs</span><div class="header-search" role="search"><div class="header-search-box"><input id="desktop-search" type="search" aria-label="What do you want to play?" placeholder="What do you want to play?" autocomplete="off"><button id="desktop-guest-setlists" class="icon-button" type="button" aria-label="My Set List" title="My Set List" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-list-view"/></svg></button><label class="lyrics-switch header-lyrics-switch"><input id="desktop-search-lyrics" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span><span>Lyrics</span></label></div></div><div class="header-actions"><button id="open-donate" class="icon-button" type="button" aria-label="Donate &amp; Download App" title="Donate &amp; Download App" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-donate"/></svg></button><button id="open-manual" class="icon-button" type="button" aria-label="User manual" title="User manual" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-manual"/></svg></button><button id="theme" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-settings"/></svg></button></div></div>
   </header>
+  <div class="app-layout shell">
+  <aside class="desktop-nav" aria-label="Guitar tools">
+    <nav class="desktop-nav-card">
+      <button type="button" data-page="book" aria-controls="book-page" aria-current="page"><svg aria-hidden="true"><use href="#icon-tab-book"/></svg><span>Songbook</span></button>
+      <button type="button" data-page="tools" aria-controls="tools-page"><svg aria-hidden="true"><use href="#icon-tools"/></svg><span>Tools</span></button>
+      <button type="button" data-page="chords" aria-controls="chords-page"><svg aria-hidden="true"><use href="#icon-learn"/></svg><span>Learn</span></button>
+      <button type="button" data-page="play" aria-controls="play-page"><svg aria-hidden="true"><use href="#icon-play"/></svg><span>Play</span></button>
+    </nav>
+  </aside>
   <main class="shell">
     <div id="book-page">
     <section id="library">
@@ -69,8 +79,7 @@
 
       </div></div>
       <p id="offline-status" class="muted" role="status">Preparing offline copy…</p>
-      <div class="browse-lists" role="group" aria-label="Catalog lists"><button id="top-list" aria-pressed="true">Top 100 Songs</button><button id="primary-list" aria-pressed="false">All Songs</button><button id="recent-list" aria-pressed="false">Most Recent</button><h2 id="artist-songs-heading" hidden></h2></div>
-      <p id="chart-note" class="muted" role="status" hidden></p>
+      <div class="browse-lists" role="group" aria-label="Catalog lists"><button id="top-list" aria-pressed="true">Top 100 Songs</button><button id="primary-list" aria-pressed="false">All Songs</button><button id="recent-list" aria-pressed="false">Most Recent</button><h2 id="artist-songs-heading" hidden></h2><p id="chart-note" class="muted" role="status" hidden></p></div>
       <ul id="results" class="song-list" aria-label="Songs"></ul>
       <nav id="catalog-pagination" aria-label="Catalog pages" hidden>
         <button id="catalog-previous" type="button">Previous</button>
@@ -341,6 +350,7 @@
       </div>
     </section>
   </main>
+  </div>
   <nav class="bottom-nav" aria-label="Guitar tools">
     <div class="shell">
       <button type="button" data-page="book" aria-controls="book-page" aria-current="page" aria-label="Song Book" title="Song Book"><svg aria-hidden="true"><use href="#icon-tab-book"/></svg><span>Songbook</span></button>
@@ -409,6 +419,15 @@
       <button id="download-word" type="button" disabled><svg aria-hidden="true"><use href="#icon-download"/></svg><span>Download Word (.docx)</span></button>
       <input id="song-workbook-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
     </div>
+    <h3>Set lists &amp; transfer</h3>
+    <div class="settings-song-actions" role="group" aria-label="Set lists and transfer">
+      <button id="download-setlists" type="button"><svg aria-hidden="true"><use href="#icon-download"/></svg><span>Download Set Lists (.json)</span></button>
+      <button id="upload-setlists" type="button"><svg aria-hidden="true"><use href="#icon-upload"/></svg><span>Upload Set Lists (.json)</span></button>
+      <button id="share-setlist-qr" type="button"><svg aria-hidden="true"><use href="#icon-list-view"/></svg><span>Share via QR Code</span></button>
+      <button id="scan-setlist-qr" type="button"><svg aria-hidden="true"><use href="#icon-open"/></svg><span>Scan / Import QR</span></button>
+      <input id="setlist-import-file" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="setlist-transfer-status" class="muted" role="status" hidden></p>
     <h3>Appearance</h3>
     <div class="account-form theme-form">
       <label>Display mode <select id="display-mode"><option value="light">Light</option><option value="dark">Dark</option></select></label>
@@ -498,6 +517,22 @@
     <div id="diagram-inversions" class="account-form"></div>
     <div id="diagram-grid" class="diagram-grid"></div>
     <p id="chord-audio-status" class="muted" role="status" hidden></p>
+  </dialog>
+  <dialog id="setlist-qr-dialog" class="app-dialog" aria-labelledby="setlist-qr-title">
+    <div class="dialog-head"><h2 id="setlist-qr-title">Transfer Set List</h2><form method="dialog"><button type="submit" aria-label="Close set list transfer">×</button></form></div>
+    <div id="setlist-qr-body" class="account-form"></div>
+  </dialog>
+  <dialog id="brave-required-dialog" class="app-dialog" aria-labelledby="brave-required-title">
+    <div class="dialog-head"><h2 id="brave-required-title">Open in Brave Browser</h2><form method="dialog"><button type="submit" aria-label="Close Brave prompt">×</button></form></div>
+    <div class="account-form">
+      <p>Searching YouTube for <strong id="brave-song-label"></strong> requires the <strong>Brave</strong> browser app.</p>
+      <div class="settings-song-actions">
+        <a id="brave-open-intent" class="donate-download-btn accent" href="#">Open in Brave App</a>
+        <button id="brave-copy-link" type="button">Copy YouTube Search Link</button>
+        <a id="brave-download-link" class="donate-download-btn" href="https://brave.com/download/" target="_blank" rel="noopener noreferrer">Download Brave</a>
+      </div>
+      <p id="brave-copy-status" class="muted" role="status" hidden></p>
+    </div>
   </dialog>
 </body>
 </html>

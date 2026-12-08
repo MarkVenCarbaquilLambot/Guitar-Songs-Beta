@@ -1,6 +1,6 @@
 'use strict';
 
-const toolTabs = [...document.querySelectorAll('.bottom-nav button')];
+const toolTabs = [...document.querySelectorAll('.bottom-nav button, .desktop-nav button')];
 let activeTool = 'book';
 const previousTools = [];
 function showTool(page, remember = true) {

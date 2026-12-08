@@ -1546,3 +1546,250 @@ main { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
   background:linear-gradient(90deg,transparent 48%,#d6c7b6 49% 51%,transparent 52%),#42362e;
   border:0;border-bottom:2px solid #ac9d91;
 }
+
+/* === Desktop & Mobile UI Refresh (V2.6) === */
+.header-search { display: none; }
+.desktop-nav { display: none; }
+.app-layout { display: block; }
+
+.generate-setlist-btn {
+  width: 100%;
+  margin-block: 4px 10px;
+}
+.genre-presets {
+  display: grid;
+  gap: 8px;
+  margin-block: 10px 14px;
+}
+.genre-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.genre-chip {
+  font-size: .88rem;
+  padding: 6px 14px;
+  min-height: 38px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+.genre-chip:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.generate-result-box {
+  margin-top: 12px;
+}
+
+@media screen and (min-width: 820px) {
+  .bottom-nav { display: none !important; }
+  main.shell { padding-bottom: 36px; width: auto; margin-inline: 0; flex: 1; min-width: 0; }
+  .header-inner.shell, .app-layout.shell { width: min(calc(100% - 32px), 1320px); margin-inline: auto; }
+  .header-inner { gap: 16px; }
+  .header-search {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+  }
+  .header-search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(100%, 480px);
+    padding: 4px 12px 4px 38px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    position: relative;
+  }
+  .header-search-box::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .header-search-box::after {
+    content: '';
+    position: absolute;
+    left: 26px;
+    top: calc(50% + 5px);
+    width: 7px;
+    height: 2px;
+    transform: rotate(45deg);
+    background: var(--muted);
+    pointer-events: none;
+  }
+  .header-search-box input[type="search"] {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: .92rem;
+  }
+  .header-search-box input[type="search"]:focus-visible { outline: none; }
+  .header-search-box:focus-within { border-color: var(--accent); }
+  .header-search-box .icon-button {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 6px;
+    border: 0;
+    background: transparent;
+    border-radius: 50%;
+  }
+  .header-lyrics-switch {
+    min-height: 34px;
+    font-size: .82rem;
+    padding-inline: 6px;
+    border-left: 1px solid var(--line);
+  }
+
+  .app-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding-top: 12px;
+  }
+  .desktop-nav {
+    display: block;
+    width: 215px;
+    flex: none;
+    position: sticky;
+    top: calc(var(--header-height, 64px) + 12px);
+  }
+  .desktop-nav-card {
+    display: grid;
+    gap: 4px;
+    padding: 10px;
+    border-radius: 14px;
+    background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  }
+  :root[data-theme="dark"] .desktop-nav-card {
+    background: #121212;
+  }
+  .desktop-nav-card button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    text-align: left;
+    font-size: .95rem;
+    font-weight: 650;
+  }
+  .desktop-nav-card button svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+  .desktop-nav-card button:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .desktop-nav-card button[aria-current="page"] {
+    background: var(--raised);
+    color: var(--ink);
+  }
+  .desktop-nav-card button[aria-current="page"] svg {
+    color: var(--accent);
+  }
+
+  #library {
+    padding: 18px 20px 24px;
+  }
+  #library .library-hero {
+    border-radius: 16px;
+    padding: 22px 24px;
+    background: linear-gradient(125deg, #125848, #0d3a36 58%, #102a25);
+    margin-bottom: 18px;
+  }
+  #library .library-heading {
+    padding-bottom: 0;
+    min-height: 68px;
+    align-items: center;
+  }
+  #library .catalog-search {
+    display: none;
+  }
+  #library #offline-status {
+    margin-inline: 0;
+  }
+  #library #offline-status:empty {
+    display: none;
+  }
+  #library .browse-lists {
+    margin: 0 0 16px;
+    border-bottom: 0;
+    gap: 8px;
+    align-items: center;
+  }
+  #library .browse-lists button {
+    padding: 7px 16px;
+    min-height: 34px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: .85rem;
+  }
+  #library .browse-lists button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: transparent;
+    font-weight: 750;
+  }
+  #library #chart-note {
+    margin: 0 0 0 auto;
+    font-size: .82rem;
+  }
+  #library #results {
+    margin-inline: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #library #results > li {
+    border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  #library #results > li > .song-link:hover .song-name {
+    color: var(--accent);
+  }
+}
+
+@media screen and (max-width: 819px) {
+  .app-layout.shell { width: min(calc(100% - 12px), 1060px); }
+  main.shell { width: 100%; padding-top: 6px; }
+  #library .browse-lists { gap: 14px; }
+  #library #chart-note {
+    flex-basis: 100%;
+    margin: 2px 0 0;
+    font-size: .8rem;
+  }
+  #library #results {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  #library #results > li {
+    border: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
+    border-radius: 10px;
+  }
+}

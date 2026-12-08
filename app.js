@@ -672,6 +672,63 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseScroll();
 });
 
+function youtubeSearchUrlForSong(song) {
+  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(song.title + ' ' + songCredit(song));
+}
+
+async function openYouTubeInBrave(searchUrl, songLabel) {
+  let isBrave = false;
+  try {
+    if (navigator.brave && typeof navigator.brave.isBrave === 'function') {
+      isBrave = await navigator.brave.isBrave();
+    }
+  } catch {}
+  if (isBrave) {
+    window.open(searchUrl, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  const ua = navigator.userAgent || '';
+  const isAndroid = /Android/i.test(ua);
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const braveOpenUrl = 'brave://open-url?url=' + encodeURIComponent(searchUrl);
+
+  if (isAndroid) {
+    const intentUrl = 'intent://' + searchUrl.replace(/^https?:\/\//, '') +
+      '#Intent;scheme=https;package=com.brave.browser;S.browser_fallback_url=' +
+      encodeURIComponent('https://play.google.com/store/apps/details?id=com.brave.browser') + ';end';
+    window.location.href = intentUrl;
+    return;
+  }
+
+  const dialog = elements['brave-required-dialog'];
+  const openBtn = elements['brave-open-intent'];
+  const copyBtn = elements['brave-copy-link'];
+  const downloadBtn = elements['brave-download-link'];
+  const copyStatus = elements['brave-copy-status'];
+  elements['brave-song-label'].textContent = songLabel;
+  openBtn.href = braveOpenUrl;
+  downloadBtn.href = isIOS ? 'https://apps.apple.com/app/brave-private-web-browser/id1052879175' : 'https://brave.com/download/';
+  copyStatus.hidden = true;
+  copyBtn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(searchUrl);
+      copyStatus.textContent = 'YouTube search link copied. Paste it in Brave Browser.';
+    } catch {
+      copyStatus.textContent = searchUrl;
+    }
+    copyStatus.hidden = false;
+  };
+
+  if (isIOS) {
+    window.location.href = braveOpenUrl;
+    setTimeout(() => {
+      if (!document.hidden && dialog && !dialog.open) dialog.showModal();
+    }, 1400);
+    return;
+  }
+  if (dialog) dialog.showModal();
+}
+
 function resetYouTube() {
   elements['youtube-frame'].replaceChildren();
   elements['song-youtube'].hidden = true;
@@ -680,14 +737,19 @@ function resetYouTube() {
   const link = elements['youtube-link'];
   link.hidden = elements.song.hidden || !currentSong;
   link.target = '_blank';
-  link.title = videoId ? 'Watch on YouTube' : 'Search YouTube for this song';
+  link.title = 'Search YouTube in Brave';
   link.setAttribute('aria-label', link.title);
-  for (const id of ['youtube-link', 'youtube-fallback']) {
-    if (videoId) elements[id].href = 'https://www.youtube.com/watch?v=' + videoId;
-    else if (id === 'youtube-link' && currentSong) elements[id].href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(currentSong.title + ' ' + songCredit(currentSong));
-    else elements[id].removeAttribute('href');
-  }
+  if (currentSong) link.href = youtubeSearchUrlForSong(currentSong);
+  else link.removeAttribute('href');
+  if (videoId) elements['youtube-fallback'].href = 'https://www.youtube.com/watch?v=' + videoId;
+  else elements['youtube-fallback'].removeAttribute('href');
 }
+
+elements['youtube-link'].addEventListener('click', event => {
+  if (!currentSong) return;
+  event.preventDefault();
+  openYouTubeInBrave(youtubeSearchUrlForSong(currentSong), currentSong.title + ' — ' + songCredit(currentSong));
+});
 
 elements['youtube-load'].onclick = () => {
   const videoId = youtubeVideoId(currentSong?.youtubeUrl);
@@ -718,3 +780,37 @@ refreshChart();
 new ResizeObserver(entries => {
   document.documentElement.style.setProperty('--header-height', entries[0].target.offsetHeight + 'px');
 }).observe(document.querySelector('.site-header'));
+
+// Sync desktop header search bar with library search controls
+(() => {
+  const dSearch = elements['desktop-search'];
+  const dLyrics = elements['desktop-search-lyrics'];
+  const dSetlists = elements['desktop-guest-setlists'];
+  if (!dSearch || !dLyrics || !dSetlists) return;
+
+  dSearch.value = elements.search.value;
+  dLyrics.checked = elements['search-lyrics'].checked;
+
+  dSearch.addEventListener('input', () => {
+    elements.search.value = dSearch.value;
+    if (typeof showTool === 'function' && activeTool !== 'book') showTool('book');
+    if (!elements.song.hidden) returnToLibrary();
+    renderSearch();
+    dSearch.focus({ preventScroll: true });
+  });
+  elements.search.addEventListener('input', () => {
+    if (dSearch.value !== elements.search.value) dSearch.value = elements.search.value;
+  });
+
+  dLyrics.addEventListener('change', () => {
+    elements['search-lyrics'].checked = dLyrics.checked;
+    elements['search-lyrics'].dispatchEvent(new Event('change'));
+    if (typeof showTool === 'function' && activeTool !== 'book') showTool('book');
+    if (!elements.song.hidden) returnToLibrary();
+  });
+  elements['search-lyrics'].addEventListener('change', () => {
+    if (dLyrics.checked !== elements['search-lyrics'].checked) dLyrics.checked = elements['search-lyrics'].checked;
+  });
+
+  dSetlists.addEventListener('click', () => elements['guest-setlists'].click());
+})();
