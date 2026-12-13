@@ -87,3 +87,104 @@
 @media(max-width:740px){ #play-page .hub-grid,.course-grid { grid-template-columns:1fr; } .card-top { margin-bottom:8px; } .lesson-action { display:none; } }
 @media(max-width:540px){ #tools-page .hub-grid { grid-template-columns:1fr; } .hub-grid {gap:12px;} .lab-tabs { flex-wrap:nowrap; } .lab-tabs button {padding:6px 8px;font-size:.74rem;} .page-line {gap:8px;} .stage-row {gap:8px;padding:10px;} .stage-state {font-size:.69rem!important;} }
 }
+
+@media screen {
+  .stage-copy {flex:1;min-width:0;overflow-wrap:anywhere}
+  .stage-complete {color:var(--accent);margin-top:4px}
+  .stage-row .stage-state {flex:none;white-space:nowrap}
+  .stage-row:enabled .stage-state {
+    color:#061b10;background:linear-gradient(125deg,#70f7b2,#27dd81);
+    box-shadow:inset 0 1px #fff6,0 3px 15px #00c67a1a;
+    border:1px solid #a1ffcc55;padding:10px 14px;font-weight:800;
+  }
+  .stage-row:enabled:hover {outline:1px solid var(--accent);outline-offset:-2px}
+  .chord-browser-stage,.chord-browser-diagram,.chord-browser-bottom {min-width:0}
+  .chord-browser-stage {grid-template-columns:minmax(0,1fr)}
+  .voicing-pages {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+  .voicing-pages button {min-width:38px;min-height:40px;padding:5px 8px;border-radius:12px;font-variant-numeric:tabular-nums}
+  .voicing-pages button:is(:first-child,:last-child) {font-size:1.5rem;line-height:1}
+  .voicing-pages button:disabled {opacity:.4}
+  .voicing-pages button[aria-current] {background:var(--accent);color:var(--bg);border-color:transparent;font-weight:850}
+  .voicing-pages button:focus-visible {outline:2px solid var(--ink);outline-offset:2px}
+  :root[data-glass=on] {
+    --inner-fill:linear-gradient(135deg,rgba(var(--tint-r),var(--tint-g),var(--tint-b),calc(var(--glass-opacity)*1.52)),rgba(130,197,178,calc(var(--glass-opacity)*.46)) 58%,rgba(16,185,129,calc(var(--glass-opacity)*.9)));
+    --inner-line:color-mix(in srgb,var(--ink) 14%,transparent);
+    --inner-shine:inset 0 1px rgba(255,255,255,var(--glass-edge)),inset 1px 0 #ffffff0c,0 6px 18px #00000013;
+    --inner-base:transparent;
+  }
+  :root[data-glass=on][data-theme=light] {--inner-base:#ffffff46}
+  :root[data-glass=on][data-reduce=true] {--inner-base:var(--surface)}
+  html[data-glass=on] :is(#song .controls,#song #song-search,#song-chord-buttons .chord-diagram,
+    #sheet .sheet-section,#chords-page .lesson,#reverse-lab .detected,#reverse-frets label,
+    #chord-browser .chord-browser-ui,#practice-panel .chord-diagram,#practice-panel .stage-row,
+    #practice-panel .practice-neck,#practice-panel .ear-player,.tuner-headstock-area) {
+    background:var(--inner-fill),var(--inner-base);
+    border:1px solid var(--inner-line);
+    box-shadow:var(--inner-shine);
+    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(155%);
+    backdrop-filter:blur(var(--glass-blur)) saturate(155%);
+  }
+  html[data-glass=on] #song .song-dock {
+    background:color-mix(in srgb,var(--bg) 58%,transparent);
+    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(160%);
+    backdrop-filter:blur(var(--glass-blur)) saturate(160%);
+    border-radius:16px;
+  }
+  html[data-glass=on] #song .song-identity {
+    background:linear-gradient(125deg,hsl(var(--song-hue) 58% 33% / .8),#12332cbd);
+    border:1px solid #ffffff24;box-shadow:var(--inner-shine)
+  }
+  html[data-glass=on][data-theme=light] #song .song-identity {background-color:#112821}
+  html[data-glass=on] :is(#sheet .chord-line,#sheet .tab-lines,#reverse-frets input) {
+    background:color-mix(in srgb,var(--bg) 36%,transparent);
+    box-shadow:inset 0 1px 3px #0001;border:1px solid var(--inner-line)
+  }
+  html[data-glass=on] :is(#tuner-page [data-open],#metronome-page [data-open],#practice-page [data-open],
+    #tuner-reset,.tuner-string-btn:not([aria-pressed=true]),#song #all-chords,#song .song-jump button,
+    #song .controls button:not(.accent,[aria-pressed=true]),#song .controls a.icon-button,
+    #reset-reverse,#all-courses,#chord-browser .chord-browser-speaker,#chord-browser .chord-browser-hand,
+    .voicing-pages button:not([aria-current]),#practice-panel .practice-choices button,
+    #practice-panel .page-line button,#practice-panel>button:not(.accent),#chords-page .lesson-body button:not(.accent,[aria-pressed=true])) {
+    background:var(--inner-fill),color-mix(in srgb,var(--bg) 22%,var(--inner-base));
+    border:1px solid var(--inner-line);box-shadow:var(--inner-shine);color:var(--ink)
+  }
+  html[data-glass=on] :is(.chord-strip,.tuner-headstock-area) {border-color:var(--inner-line)}
+  html[data-glass=on] .tuner-status-line {color:var(--muted)}
+  html[data-glass=on] :is(#practice-panel .practice-choices,.voicing-pages,.lesson-body) button:enabled:hover {
+    border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)
+  }
+  html[data-glass=on][data-reduce=true] #song .song-dock {background:var(--bg)}
+  #chart-info {max-width:100%}
+  #chart-note {min-width:0;overflow-wrap:anywhere}
+  @media(max-width:600px) {
+    .chord-browser-stage {padding:12px 8px}
+    .chord-browser-bottom {grid-template-columns:1fr 1fr;gap:10px}
+    .voicing-pages {grid-column:1/-1;grid-row:1;gap:4px}
+    .voicing-pages button {min-width:32px;min-height:40px;padding:4px}
+    .chord-browser-hand {justify-self:end}
+    .stage-row:enabled .stage-state {padding:9px 10px}
+    .stage-row .lesson-number {width:28px;height:28px}
+    .stage-row .stage-copy {font-size:.88rem}
+    #chart-info {gap:5px}
+    #chart-country {width:100%}
+  }
+}
+
+@media screen {
+  html[data-glass=on] #practice-panel .stage-row:enabled .stage-state {
+    background:linear-gradient(135deg,#83f7c4,#38e68a);color:#062615;
+    border-color:#94ffcd;box-shadow:inset 0 1px #fffb,0 3px 14px #00cc781a;
+  }
+  @media(max-width:819px) {
+    #library .browse-lists {
+      display:grid;grid-template-columns:minmax(0,1.21fr) minmax(0,.94fr) minmax(0,1.05fr);
+    }
+    #library .browse-lists > button:not(#chart-refresh) {
+      padding:6px 2px;min-width:0;font-size:clamp(.655rem,3vw,.84rem);
+    }
+    #library #chart-info,#library #artist-songs-heading {grid-column:1/-1;width:100%}
+    #chart-info #chart-note {line-height:1.4}
+    #practice-page .stage-list {max-height:min(48dvh,400px)}
+    main.shell {padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+  }
+}

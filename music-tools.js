@@ -1,6 +1,6 @@
 'use strict';
 
-const toolTabs = [...document.querySelectorAll('.bottom-nav button, .desktop-nav button')];
+const toolTabs = [...document.querySelectorAll('.bottom-nav button[data-page], .desktop-nav-card button[data-page]')];
 let activeTool = 'book';
 const previousTools = [];
 function showTool(page, remember = true) {
@@ -840,3 +840,49 @@ function handleAndroidBack() {
   }
   return true;
 }
+
+// Swipe between the four primary mobile tabs. Native horizontal controls own their gestures.
+(()=>{
+  const tabs=['book','tools','chords','play'];
+  const mobile=matchMedia('(max-width:819px)');
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+  const ignored='input,textarea,select,[contenteditable=true],[role=slider],dialog,.fretboard-scroll,.chord-strip,.voicing-pages,#song-chord-buttons,.song-dock,.practice-neck,.stage-list,.metronome-dial,.lab-tabs,.tab-lines,.bottom-nav,iframe';
+  let start;
+  document.addEventListener('touchstart',e=>{
+    start=null;
+    if(!mobile.matches || e.touches.length!==1 || !tabs.includes(activeTool) ||
+       document.querySelector('dialog[open]') || e.target.closest(ignored) ||
+       window.visualViewport?.scale>1 || !window.getSelection()?.isCollapsed) return;
+    const t=e.touches[0];
+    if(t.clientX<18 || t.clientX>innerWidth-18) return;
+    for(let node=e.target;node && node!==document.body;node=node.parentElement) {
+      if(node.scrollWidth>node.clientWidth+3 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return;
+    }
+    start={x:t.clientX,y:t.clientY,id:t.identifier,page:activeTool};
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(!start) return;
+    const t=e.touches[0];
+    if(e.touches.length!==1 || Math.abs(t.clientY-start.y)>Math.max(16,Math.abs(t.clientX-start.x)*.7)) start=null;
+  },{passive:true});
+  document.addEventListener('touchcancel',()=>{start=null},{passive:true});
+  document.addEventListener('touchend',e=>{
+    const from=start;
+    start=null;
+    const t=e.changedTouches[0];
+    if(!from || !t || from.id!==t.identifier || from.page!==activeTool ||
+       document.querySelector('dialog[open]')) return;
+    const dx=t.clientX-from.x,dy=t.clientY-from.y;
+    if(Math.abs(dx)<Math.max(55,innerWidth*.15) || Math.abs(dx)<Math.abs(dy)*1.8) return;
+    const direction=dx<0?1:-1;
+    const next=tabs[tabs.indexOf(activeTool)+direction];
+    if(!next) return;
+    if(e.cancelable) e.preventDefault();
+    if(next==='book') openSongbook();
+    else showTool(next);
+    if(!reduced.matches) elements[next+'-page'].animate([
+      {transform:'translate3d('+direction*18+'%,0,0)',opacity:.32},
+      {transform:'translate3d(0,0,0)',opacity:1}
+    ],{duration:260,easing:'cubic-bezier(.2,.7,.25,1)'});
+  },{passive:false});
+})();

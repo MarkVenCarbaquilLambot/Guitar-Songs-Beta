@@ -31,8 +31,7 @@ for folder_name in ('artwork', 'artist-folder'):
     index = art / 'index.json'
     index.write_text(json.dumps([p.name for p in assets], ensure_ascii=False), encoding='utf-8')
     files.extend(p.relative_to(ROOT).as_posix() for p in [index, *assets])
-snapshot = ROOT / 'backend/charts/top-chords.json'
-if snapshot.exists():
+for snapshot in (ROOT / 'backend/charts').glob('??.json'):
     files.append(snapshot.relative_to(ROOT).as_posix())
 digest = hashlib.sha256()
 for name in sorted(files):

@@ -76,21 +76,29 @@ function practiceMenu(mode) {
   elements['practice-heading'].textContent = practiceTitles[mode];
   showTool('practice');roundHeader(null);
   const completed=Number(practiceProgress[mode])||0;
-  let selected=Math.min(19,completed);
   const list=element('div','stage-list');
-  const start=practiceButton('',()=>startPractice(selected));start.className='accent stage-start';
   const rows=practiceStages.map(([title],i)=>{
-    const b=practiceButton('',()=>{selected=i;paint()});b.className='stage-row';b.disabled=i>completed;
-    const words=element('span');words.append(element('strong','',(i+1)+' · '+title),element('small','muted',stageHints[i]));
-    b.append(element('b','lesson-number',b.disabled?'🔒':i+1),words,element('small','stage-state'));list.append(b);return b;
+    const locked=i>completed;
+    const row=practiceButton('',()=>{
+      if(locked) return;
+      startPractice(i);
+      window.scrollTo(0,0);
+      elements['practice-heading'].focus({preventScroll:true});
+    });
+    row.className='stage-row';
+    row.disabled=locked;
+    const words=element('span','stage-copy');
+    words.append(element('strong','',title),element('small','muted',stageHints[i]));
+    if(i<completed) words.append(element('small','stage-complete','✓ Completed'));
+    row.append(element('b','lesson-number',i+1),words,element('span','stage-state',locked?'Locked':'Start Stage'));
+    row.setAttribute('aria-label',(locked?'Locked stage ':'Start Stage ')+(i+1)+' · '+title);
+    list.append(row);
+    return row;
   });
-  function paint(){
-    rows.forEach((b,i)=>{b.setAttribute('aria-pressed',String(selected===i));b.lastChild.textContent=selected===i?'Selected':b.disabled?'Locked':i<completed?'Completed':''});
-    start.textContent='▶  Start stage '+(selected+1);
-  }
-  const header=element('div','page-line');header.append(element('h2','','Choose a stage'),element('small','muted','20 stages total'));
-  paint();practicePanel.replaceChildren(header,list,start);
-  list.scrollTop=Math.max(0,rows[selected].offsetTop-rows[0].offsetTop);
+  const header=element('div','page-line');
+  header.append(element('h2','','Choose a stage'),element('small','muted','20 stages total'));
+  practicePanel.replaceChildren(header,list);
+  list.scrollTop=Math.max(0,rows[Math.min(19,completed)].offsetTop-rows[0].offsetTop);
 }
 for (const button of document.querySelectorAll('[data-open]')) button.onclick = () => {
   const page = button.dataset.open;

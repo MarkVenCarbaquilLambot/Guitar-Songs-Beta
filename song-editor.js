@@ -30,6 +30,7 @@ async function persistSongs(songs, upload) {
   } finally {
     savingSongs = false;
   }
+  window.dispatchEvent(new Event('catalog-loaded'));
   renderSearch();
 }
 
@@ -157,6 +158,7 @@ elements['delete-song'].addEventListener('click', async () => {
       returnToLibrary();
       currentSong = undefined;
     }
+    window.dispatchEvent(new Event('catalog-loaded'));
     renderSearch();
     renderSongSearch();
     showCatalogStatus('Deleted ' + song.title + '.');

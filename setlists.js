@@ -61,16 +61,11 @@ function changeSetList(data, owner, input, secret, fail) {
   const guestStatus = elements['guest-setlist-status'];
 
   const DEFAULT_GENRES = [
+    'Tiny Desk',
     'OPM Love Songs',
     'OPM Broken Hearted Songs',
     'OPM Serenade Songs'
   ];
-
-  const GENRE_SEARCH_QUERIES = {
-    'opm love songs': ['OPM love songs', 'Tagalog love song', 'OPM romantic harana', 'OPM kilig songs'],
-    'opm broken hearted songs': ['OPM broken hearted songs', 'OPM hugot songs', 'OPM sad love songs', 'Tagalog heartbreak'],
-    'opm serenade songs': ['OPM serenade songs', 'OPM harana acoustic', 'OPM acoustic love', 'Harana Tagalog']
-  };
 
   function randomId() {
     return Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('');
@@ -138,7 +133,26 @@ function changeSetList(data, owner, input, secret, fail) {
     const list = changeSetList(data, 'guest', input, randomId,
       (status, message) => { throw Object.assign(new Error(message), { status }); });
     localStorage.setItem(setListsKey, JSON.stringify(data.setLists));
+    paintLists();
     return { list };
+  }
+
+  function openListSong(song) {
+    if (guestDialog.open) guestDialog.close();
+    openSong(song);
+  }
+
+  function songRow(parent, label, song) {
+    const entry = row(parent, label);
+    if (song) {
+      const title = button(label, () => openListSong(song));
+      title.className = 'list-song-title';
+      entry.firstElementChild.replaceWith(title);
+      entry.onclick = event => {
+        if (event.target === entry) openListSong(song);
+      };
+    }
+    return entry;
   }
 
   function row(parent, label) {
@@ -148,105 +162,106 @@ function changeSetList(data, owner, input, secret, fail) {
     return entry;
   }
 
-  function cleanTrackText(text) {
-    return normalizeSearch(text || '')
-      .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
-      .replace(/\b(feat\.?|ft\.?|remastered|acoustic|live|version|radio edit)\b.*/g, ' ')
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function shuffleArray(arr) {
-    const copy = arr.slice();
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy;
-  }
-
-  async function searchInternetForGenre(genre, attempt = 0) {
-    if (!navigator.onLine) {
-      throw new Error('Internet connection required to search for "' + genre + '".');
-    }
-    const key = normalizeSearch(genre);
-    const baseQueries = GENRE_SEARCH_QUERIES[key] || [genre, genre + ' hits', genre + ' songs'];
-    const isOpm = /\bopm\b|\btagalog\b|\bpinoy\b|\bharana\b/i.test(genre);
-    const rotated = baseQueries.map((_, i) => baseQueries[(i + attempt) % baseQueries.length]);
-    const candidates = [];
-    const seen = new Set();
-
-    for (const q of rotated.slice(0, 3)) {
-      const url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(q) +
-        '&entity=song&limit=100' + (isOpm ? '&country=PH' : '');
-      try {
-        const res = await fetch(url);
-        if (!res.ok) continue;
-        const data = await res.json();
-        for (const item of data.results || []) {
-          if (!item.trackName || !item.artistName) continue;
-          const sig = cleanTrackText(item.trackName) + '::' + cleanTrackText(item.artistName);
-          if (seen.has(sig)) continue;
-          seen.add(sig);
-          candidates.push({ title: item.trackName, artist: item.artistName });
-        }
-      } catch {}
-    }
-    if (!candidates.length) {
-      throw new Error('Could not find internet results for "' + genre + '". Try a different genre or check your connection.');
-    }
-    return shuffleArray(candidates);
-  }
-
-  function matchCandidatesToDatabase(candidates, maxCount = 15) {
-    const dbSongs = typeof browsableSongs === 'function' ? browsableSongs() : (catalog.songs || []);
-    const titleIndex = new Map();
-    for (const song of dbSongs) {
-      const t = cleanTrackText(song.title);
-      if (!t) continue;
-      if (!titleIndex.has(t)) titleIndex.set(t, []);
-      titleIndex.get(t).push(song);
-    }
-
-    const matched = [];
-    const usedIds = new Set();
-    let skipped = 0;
-
-    for (const cand of candidates) {
-      if (matched.length >= maxCount) break;
-      const candTitle = cleanTrackText(cand.title);
-      const candArtist = cleanTrackText(cand.artist);
-      if (!candTitle) { skipped++; continue; }
-
-      const pool = titleIndex.get(candTitle);
-      if (!pool || !pool.length) {
-        skipped++;
-        continue;
+  // Static sites have no Python endpoint. Isolate the public JSONP response
+  // in an opaque origin with no access to the songbook or its storage.
+  function publicList(path,params) {
+    return new Promise((resolve,reject)=>{
+      const url=new URL('https://api.deezer.com/'+path);
+      url.search=new URLSearchParams({...params,output:'jsonp',callback:'receive'});
+      const frame=document.createElement('iframe');
+      frame.hidden=true;
+      frame.setAttribute('sandbox','allow-scripts');
+      const timer=setTimeout(()=>finish(null),8500);
+      function finish(data) {
+        clearTimeout(timer);
+        window.removeEventListener('message',onMessage);
+        frame.remove();
+        if(Array.isArray(data)) resolve(data);
+        else reject(new Error('Playlist service unavailable.'));
       }
+      function onMessage(event) {
+        if(event.source===frame.contentWindow && event.origin==='null') finish(event.data);
+      }
+      window.addEventListener('message',onMessage);
+      frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://api.deezer.com"><script>function receive(r){parent.postMessage(r.data||null,"*")}<\/script><script src="'+url.href+'" onerror="receive({})"><\/script>';
+      document.body.append(frame);
+    });
+  }
 
-      let hit = pool.find(song => {
-        if (usedIds.has(song.id)) return false;
-        const artists = songArtists(song).map(cleanTrackText);
-        return artists.some(a => a && (a === candArtist || a.includes(candArtist) || candArtist.includes(a)));
+  async function onlineSources(query) {
+    const control=new AbortController();
+    const timer=setTimeout(()=>control.abort(),21000);
+    try {
+      const r=await fetch('api/set-lists?'+new URLSearchParams({q:query}),{signal:control.signal,cache:'no-store'});
+      if(r.ok && r.headers.get('content-type')?.includes('application/json')) {
+        const data=await r.json();
+        if(data.available && Array.isArray(data.sources)) return data.sources;
+      }
+    } catch {} finally {clearTimeout(timer)}
+    const results=await publicList('search/playlist',{q:query,limit:5});
+    const lists=await Promise.allSettled(results.slice(0,5).map(async item=>{
+      const id=String(item.id);
+      if(!/^\d+$/.test(id)) throw Error();
+      const songs=await publicList('playlist/'+id+'/tracks',{limit:100});
+      return {title:item.title,url:'https://www.deezer.com/playlist/'+id,
+        tracks:songs.slice(0,100).map(t=>({title:t.title,artist:t.artist.name}))};
+    }));
+    if(results.length && lists.every(r=>r.status==='rejected')) throw Error();
+    return lists.filter(r=>r.status==='fulfilled' && r.value.tracks.length).map(r=>r.value);
+  }
+
+  function trackKey(text) {
+    return normalizeSearch(String(text||'')).replace(/\s+[-–—]\s+(?:live|remaster|radio edit|acoustic|single version).*$/i,'')
+      .replace(/\([^)]*\)|\[[^\]]*\]/g,' ').replace(/[^\p{L}\p{N}]/gu,'');
+  }
+
+  function matchLists(sources) {
+    const index=new Map();
+    for(const song of browsableSongs()) {
+      const key=trackKey(song.title);
+      if(!key) continue;
+      if(!index.has(key)) index.set(key,[]);
+      index.get(key).push(song);
+    }
+    const hits=new Map();
+    for(const source of sources) {
+      source.tracks.forEach((track,pos)=>{
+        const key=trackKey(track.title);
+        const artist=trackKey(track.artist);
+        if(!artist || !key) return;
+        const pool=index.get(key)||[];
+        const song=pool.find(s=>songArtists(s).some(a=>trackKey(a)===artist));
+        if(!song) return;
+        const id=key+'|'+trackKey(song.artist);
+        if(!hits.has(id)) hits.set(id,{song,links:new Set(),pos,source});
+        const hit=hits.get(id);
+        hit.links.add(source.url);
+        hit.pos=Math.min(pos,hit.pos);
       });
-
-      if (!hit) {
-        hit = pool.find(song => !usedIds.has(song.id));
-      }
-
-      if (hit) {
-        usedIds.add(hit.id);
-        matched.push(hit);
-      } else {
-        skipped++;
-      }
     }
-
-    return { matched, skipped };
+    return [...hits.values()].sort((a,b)=>b.links.size-a.links.size || a.pos-b.pos);
   }
 
-  function renderGenerateSetList(parent, initialGenre = '', existingListId = null, attempt = 0) {
+  function sourceLink(source,label) {
+    const link=element('a','set-source',label);
+    link.href=source.url;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    return link;
+  }
+
+  async function findLists(text) {
+    if(!navigator.onLine) throw new Error('Connect to the internet to search. Saved set lists still work offline.');
+    const shorter=text.replace(/\b(?:best|top|15|songs?|set\s*lists?|playlists?|lists?|greatest|hits)\b/gi,' ').replace(/\s+/g,' ').trim();
+    let sources;
+    try {
+      sources=await onlineSources(text);
+      if(!sources.length && shorter && shorter!==text) sources=await onlineSources(shorter);
+    } catch {throw new Error('Online lists are unavailable right now. Check your connection or try again later.')}
+    return sources.filter(s=>/^https:\/\/www\.(?:deezer\.com\/playlist\/\d+|setlist\.fm\/setlist\/)/.test(s.url));
+  }
+
+  function renderGenerateSetList(parent) {
     parent.replaceChildren();
     const title = elements['guest-setlist-title'];
     title.textContent = 'Generate Set List';
@@ -260,16 +275,16 @@ function changeSetList(data, owner, input, secret, fail) {
     head.insertBefore(back, head.querySelector('form'));
 
     const wrap = element('div', 'generate-setlist-panel');
-    wrap.append(element('p', 'muted', 'Choose a preset genre or type your own. We will search the internet and add up to 15 matching songs found in your database.'));
+    wrap.append(element('p', 'muted', 'Find up to 15 songs in your enabled catalog. Search public set lists and playlists by artist, concert, mood or genre. No API key needed.'));
 
     const genreForm = element('form', 'account-form');
-    const genreLabel = element('label', '', 'Genre');
+    const genreLabel = element('label', '', 'What would you like to play?');
     const genreInput = element('input');
     genreInput.type = 'text';
     genreInput.required = true;
-    genreInput.maxLength = 80;
-    genreInput.placeholder = 'Type a genre (e.g. OPM Love Songs, 90s Acoustic)';
-    genreInput.value = initialGenre;
+    genreInput.maxLength = 160;
+    genreInput.placeholder = 'Tiny Desk, Eraserheads reunion, OPM love songs';
+
     genreLabel.append(genreInput);
     const submitBtn = element('button', 'accent', 'Generate 15-Song Set List');
     submitBtn.type = 'submit';
@@ -277,7 +292,7 @@ function changeSetList(data, owner, input, secret, fail) {
     wrap.append(genreForm);
 
     const presetsWrap = element('div', 'genre-presets');
-    presetsWrap.append(element('span', 'muted', 'Default genres:'));
+    presetsWrap.append(element('span', 'muted', 'Quick searches'));
     const presetRow = element('div', 'genre-preset-chips');
     for (const g of DEFAULT_GENRES) {
       const chip = element('button', 'genre-chip', g);
@@ -294,41 +309,52 @@ function changeSetList(data, owner, input, secret, fail) {
     const resultBox = element('div', 'generate-result-box');
     wrap.append(resultBox);
     parent.append(wrap);
+    guestDialog.scrollTop=0;
+    genreInput.focus();
 
-    let currentAttempt = attempt;
-    let activeListId = existingListId;
+    let previous = '';
+    let pool = [];
 
     async function runGeneration(genreName, nextAttempt) {
       const cleanGenre = genreName.trim();
       if (!cleanGenre) return;
-      currentAttempt = nextAttempt;
+      if(submitBtn.disabled) return;
       guestStatus.textContent = '';
-      resultBox.replaceChildren(element('p', 'muted', 'Searching the internet for "' + cleanGenre + '"…'));
+      resultBox.replaceChildren(element('p', 'muted', 'Searching online for "' + cleanGenre + '"…'));
       submitBtn.disabled = true;
       for (const b of presetRow.querySelectorAll('button')) b.disabled = true;
 
       try {
-        const candidates = await searchInternetForGenre(cleanGenre, currentAttempt);
-        const { matched, skipped } = matchCandidatesToDatabase(candidates, 15);
+        if(previous!==cleanGenre || !nextAttempt) {
+          pool=await findLists(cleanGenre);
+          previous=cleanGenre;
+        }
+        const sources=pool;
+        const name=cleanGenre.slice(0,80);
+        const all=matchLists(sources);
+        const ranked=all.slice(0,15);
+        if(nextAttempt && all.length>15) {
+          const rest=all.slice();
+          for(let i=0;i<15;i++) ranked[i]=rest.splice(Math.floor(Math.random()*rest.length),1)[0];
+        }
+        const matched=ranked.map(hit=>hit.song);
+        resultBox.replaceChildren(element('p','widget-message',sources.length ?
+          matched.length+' of 15 songs matched in your catalog.' : 'No public lists found. Try a shorter search or an artist name.'));
+        if(sources.length) {
+          const details=element('details','set-sources');
+          details.append(element('summary','', 'Online sources ('+sources.length+')'));
+          for(const source of sources) details.append(sourceLink(source,source.title),element('br'));
+          resultBox.append(details);
+        }
         if (!matched.length) {
-          resultBox.replaceChildren(element('p', 'muted', 'None of the internet results for "' + cleanGenre + '" were found in your songbook database. Try another genre or regenerate.'));
-          const retry = button('Regenerate Set List', () => runGeneration(cleanGenre, currentAttempt + 1));
-          retry.classList.add('accent');
-          resultBox.append(retry);
+          if(sources.length) resultBox.append(element('p','muted','No matching title and artist found. Enable more songs in Settings or try another search.'));
           return;
         }
-
-        const songIds = matched.map(s => s.id);
-        resultBox.replaceChildren();
-        const summary = element('p', 'widget-message',
-          'Preview for "' + cleanGenre + '": found ' + matched.length + ' song' + (matched.length === 1 ? '' : 's') +
-          ' in your selected catalog' +
-          (skipped ? ' (skipped ' + skipped + ' not in selected catalog).' : '.'));
-        resultBox.append(summary);
-
+        const songIds=matched.map(s=>s.id);
         const listEl = element('div', 'list-detail');
         matched.forEach((song, idx) => {
-          const entry = row(listEl, (idx + 1) + '. ' + song.title + ' · ' + songCredit(song));
+          const entry = songRow(listEl, (idx + 1) + '. ' + song.title + ' · ' + songCredit(song), song);
+          entry.append(sourceLink(ranked[idx].source,'Source'));
           entry.append(iconButton('icon-open', 'Open ' + song.title, () => {
             parent.closest('dialog')?.close();
             openSong(song);
@@ -338,12 +364,13 @@ function changeSetList(data, owner, input, secret, fail) {
 
         const actionBar = element('div', 'settings-song-actions');
         const saveBtn = button('Save Set List', async () => {
-          const { list } = guestLists({ action: 'create', name: cleanGenre });
+          const { list } = guestLists({ action: 'create', name });
+          expanded=list.id;
           guestLists({ action: 'replace-songs', id: list.id, songIds });
           await renderSetLists(parent, list.id);
         });
         saveBtn.classList.add('accent');
-        const regenBtn = button('Regenerate Set List', () => runGeneration(cleanGenre, currentAttempt + 1));
+        const regenBtn = button(all.length>15?'Regenerate Set List':'Search again', () => runGeneration(cleanGenre, all.length>15?1:0));
         const cancelBtn = button('Cancel', () => renderSetLists(parent));
         cancelBtn.classList.add('danger-button');
         actionBar.append(saveBtn, regenBtn, cancelBtn);
@@ -358,7 +385,7 @@ function changeSetList(data, owner, input, secret, fail) {
 
     genreForm.onsubmit = event => {
       event.preventDefault();
-      runGeneration(genreInput.value, currentAttempt + 1);
+      runGeneration(genreInput.value, 0);
     };
   }
 
@@ -369,6 +396,11 @@ function changeSetList(data, owner, input, secret, fail) {
     parent.replaceChildren();
     const title = elements['guest-setlist-title'];
     const list = lists.find(item => item.id === selectedId);
+    if(list && expanded !== list.id) {
+      expanded = list.id;
+      paintLists();
+    }
+    guestDialog.scrollTop = 0;
     title.textContent = list ? list.name : 'My Set List';
     const head = title.parentElement;
     head.querySelector('.list-back')?.remove();
@@ -402,7 +434,7 @@ function changeSetList(data, owner, input, secret, fail) {
       editor.replaceChildren();
       async function change(action, options = {}) {
         guestLists({ action, id: list.id, ...options });
-        await renderSetLists(parent, list.id, search.value);
+        await renderSetLists(parent, list.id, action === 'add' ? '' : search.value);
       }
       const options = element('details', 'list-options');
       options.append(element('summary', '', 'Manage set list'));
@@ -415,7 +447,7 @@ function changeSetList(data, owner, input, secret, fail) {
       if (!list.songIds.length) editor.append(element('p', 'muted', 'This set list is empty.'));
       list.songIds.forEach((id, index) => {
         const song = songs.find(entry => entry.id === id);
-        const entry = row(editor, (index + 1) + '. ' + (song ? song.title + ' · ' + songCredit(song) : 'Unavailable song'));
+        const entry = songRow(editor, (index + 1) + '. ' + (song ? song.title + ' · ' + songCredit(song) : 'Unavailable song'), song);
         if (song) entry.append(iconButton('icon-open', 'Open ' + song.title, () => {
           parent.closest('dialog')?.close();
           openSong(song);
@@ -446,8 +478,9 @@ function changeSetList(data, owner, input, secret, fail) {
         const found = songs.filter(song => !list.songIds.includes(song.id) &&
           (normalizeSearch(song.title).includes(term) || songArtists(song).some(name => normalizeSearch(name).includes(term))))
           .sort((left, right) => songOrder.compare(left.title, right.title));
+        if (found.length>100) matches.append(element('p','muted','Showing the first 100 matches. Type more to narrow your search.'));
         if (!found.length) matches.append(element('p', 'muted', 'No available songs match.'));
-        for (const song of found) {
+        for (const song of found.slice(0,100)) {
           row(matches, song.title + ' · ' + songCredit(song))
             .append(button('Add', () => change('add', { songId: song.id })));
         }
@@ -518,6 +551,69 @@ function changeSetList(data, owner, input, secret, fail) {
   elements['song-view-setlist'].onclick = openSetLists;
   songAdd.onclick = () => perform(songAdd, showSongPicker);
 
+  let expanded = null;
+  const pane = document.getElementById('pane-lists');
+  function paintLists() {
+    pane.replaceChildren();
+    const lists = readLocalSetLists();
+    if (!lists.length) pane.append(element('p','muted','Create your first set list or find one online.'));
+    lists.forEach((list,i) => {
+      const open = expanded === list.id;
+      const toggle = element('button','pane-toggle');
+      toggle.type = 'button';
+      toggle.append(element('span','', (i+1)+'. '+list.name), element('small','',list.songIds.length + (open?'  −':'  +')));
+      toggle.setAttribute('aria-expanded',open);
+      toggle.onclick = () => {
+        expanded = open ? null : list.id;
+        paintLists();
+        pane.querySelectorAll('.pane-toggle')[i].focus();
+      };
+      pane.append(toggle);
+      if (!open) return;
+      const group = element('div','pane-tracks');
+      const songs = new Map(catalog.songs.map(s=>[s.id,s]));
+      list.songIds.forEach((id,n)=>{
+        const song = songs.get(id);
+        const item = element('button','');
+        item.disabled = !song;
+        item.append(element('strong','',(n+1)+'. '+(song?.title || 'Unavailable')));
+        if (song) {
+          item.append(element('small','',songCredit(song)));
+          item.onclick=()=>openListSong(song);
+        }
+        group.append(item);
+      });
+      const edit = button(list.songIds.length?'Edit set list':'Add songs',async()=>{
+        await openSetLists();
+        await renderSetLists(elements['guest-setlist-editor'],list.id);
+      });
+      group.append(edit);
+      pane.append(group);
+    });
+  }
+  function openSidebarAction(generate) {
+    pauseScroll();
+    guestStatus.textContent = '';
+    const parent = elements['guest-setlist-editor'];
+    parent.replaceChildren();
+    const title = elements['guest-setlist-title'];
+    title.parentElement.querySelector('.list-back')?.remove();
+    guestDialog.showModal();
+    if (generate) return renderGenerateSetList(parent);
+    title.textContent = 'Create Set List';
+    const create = form(parent, [setListName], 'Create Set List', async values => {
+      const {list} = guestLists({...values, action:'create'});
+      await renderSetLists(parent,list.id);
+      parent.querySelector('input[type=search]')?.focus();
+    });
+    create.elements.name.placeholder = 'New set list name';
+    create.elements.name.focus();
+  }
+  document.getElementById('pane-manage').onclick=()=>openSidebarAction(false);
+  document.getElementById('pane-generate').onclick=()=>openSidebarAction(true);
+  window.addEventListener('storage',e=>{if(e.key===setListsKey || !e.key) paintLists()});
+  window.addEventListener('catalog-loaded',paintLists);
+  paintLists();
   // === Set List Transfer: Download / Upload (.json) + QR Code Share & Scan ===
   function encodeSharePayload(lists) {
     const compact = {
@@ -593,6 +689,7 @@ function changeSetList(data, owner, input, secret, fail) {
     }
 
     localStorage.setItem(setListsKey, JSON.stringify(existing));
+    paintLists();
     return { addedLists, addedSongs };
   }
 

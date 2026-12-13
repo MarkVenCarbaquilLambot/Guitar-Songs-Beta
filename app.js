@@ -76,6 +76,8 @@ function renderList(list, songs) {
     const item = element('li');
     const button = element('button', 'song-link');
     button.type = 'button';
+    if (list===elements.results && topList && !selectedArtist && !elements.search.value.trim() && songRanks.has(song))
+      button.dataset.rank=songRanks.get(song);
     const info = element('span');
     info.append(element('span', 'song-name', song.title), element('span', 'song-meta', songCredit(song)));
     if (list === elements.results || list === elements.recommendations) {
@@ -206,6 +208,8 @@ let recentList = false;
 let topList = true;
 let listChosen = false;
 let chartLoading = true;
+let chartFresh = false;
+let lastChartCheck = 0;
 let chartDate = '';
 let chart = [];
 const recentKey = 'guitar-songs.recent:' + catalogRoot.pathname;
@@ -267,9 +271,14 @@ function updateBrowseControls(query) {
   elements['top-list'].hidden = !!selectedArtist;
   elements['top-list'].setAttribute('aria-pressed', !query && topList);
   const note = elements['chart-note'];
-  note.hidden = !topList || !!selectedArtist || !!query;
-  note.textContent = chart.length ? 'As of ' + new Date(chartDate).toLocaleDateString('en-US') :
-    chartLoading ? 'Loading the Ultimate Guitar chart…' : 'The Ultimate Guitar chart is unavailable. Browse All ' + label + ' or try again online.';
+  elements['chart-info'].hidden = !topList || !!selectedArtist || !!query;
+  elements['chart-refresh'].disabled = chartLoading;
+  elements['full-chart'].hidden = !chart.length;
+  note.title = 'Apple Music · '+chartCountryName()+' · Chart update date';
+  const date = chartDate && new Date(chartDate).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  note.textContent = chartCountryName()+' · '+(chart.length ?
+    (chartLoading?'Checking · ':chartFresh?'':'Saved · ')+date :
+    chartLoading?'Checking chart…':'Chart unavailable. Try again online.');
   elements['primary-list'].hidden = elements['recent-list'].hidden = !!selectedArtist;
   elements['recent-list'].setAttribute('aria-pressed', !query && recentList);
   elements['primary-list'].setAttribute('aria-pressed', !query && !recentList && !topList);
@@ -296,7 +305,7 @@ function setBrowseMode(artists) {
   selectedArtist = '';
   browseByArtist = artists;
   recentList = false;
-  topList = chartLoading || chart.length > 0;
+  topList = true;
   listChosen = false;
   elements.search.value = '';
   renderSearch();
@@ -314,7 +323,7 @@ for (const id of ['top-list','primary-list','recent-list']) elements[id].onclick
   listChosen = true;
   recentList = id === 'recent-list';
   topList = id === 'top-list';
-  if (topList && !chart.length && !chartLoading) refreshChart();
+  if (topList && !chartLoading && (!chartFresh || Date.now()-lastChartCheck>3600000)) refreshChart();
   elements.search.value = '';
   renderSearch();
 };
@@ -322,7 +331,7 @@ for (const id of ['top-list','primary-list','recent-list']) elements[id].onclick
 function chartKey(value) {
   return normalizeSearch(value).replace(/[^\p{L}\p{N}]/gu, '');
 }
-function matchChart(rows, artists) {
+function chartIndex(rows, artists) {
   const index = new Map();
   for (const row of rows) {
     const names = artists ? [row.name] : songArtists(row);
@@ -331,30 +340,38 @@ function matchChart(rows, artists) {
       if (!index.has(key)) index.set(key,row);
     }
   }
+  return index;
+}
+const songRanks = new WeakMap();
+function matchChart(rows, artists) {
+  const index=chartIndex(rows,artists);
   const hits = new Set();
-  for (const entry of chart) {
+  for (const [i,entry] of chart.entries()) {
     const key = chartKey(entry.artist_name) + (artists ? '' : '/' + chartKey(entry.song_name));
-    if (index.has(key)) hits.add(index.get(key));
+    const hit=index.get(key);
+    if(hit && !hits.has(hit)) {
+      if(!artists) songRanks.set(hit,i+1);
+      hits.add(hit);
+    }
   }
   return [...hits];
 }
 
-const chartUrl = 'https://www.ultimate-guitar.com/top/tabs?order=hitsdailygroup_desc&type=chords';
-function parseChart(html) {
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  const source = template.content.querySelector('.js-store[data-content]')?.getAttribute('data-content');
-  if (!source) return [];
-  const data = JSON.parse(source).store?.page?.data;
-  let rows = data;
-  while (rows && typeof rows === 'object' && !Array.isArray(rows)) rows = rows.tabs ?? rows.data ?? rows.top_tabs;
-  if (Array.isArray(rows)) rows = rows.map(row => row?.tab || row);
-  return Array.isArray(rows) ? rows.filter(row => typeof row?.artist_name === 'string' && row.artist_name.trim() && typeof row.song_name === 'string' && row.song_name.trim()).slice(0,100) : [];
+const countrySelect=elements['chart-country'];
+const countryKey='guitar-songs.chart-country:'+catalogRoot.pathname;
+try {countrySelect.value=localStorage.getItem(countryKey)||'ph'} catch {}
+if(!countrySelect.value) countrySelect.value='ph';
+const chartCountryName=()=>countrySelect.selectedOptions[0].textContent;
+const chartUrl=()=> 'https://rss.marketingtools.apple.com/api/v2/'+countrySelect.value+'/music/most-played/100/songs.json';
+const chartCache=()=>countryKey+':'+countrySelect.value;
+function parseChart(data) {
+  const feed=data.feed;
+  return {source:chartUrl(),country:feed.country.toLowerCase(),retrieved:new Date(feed.updated).toISOString(),
+    rows:feed.results.map(r=>({artist_name:r.artistName,song_name:r.name}))};
 }
-const chartCache = 'guitar-songs.ug-chart:' + catalogRoot.pathname;
 function validChart(value) {
-  return value?.source === chartUrl && Number.isFinite(Date.parse(value.retrieved)) &&
-    Array.isArray(value.rows) && value.rows.length > 0 && value.rows.length <= 100 &&
+  return value?.source === chartUrl() && value.country===countrySelect.value && Number.isFinite(Date.parse(value.retrieved)) &&
+    Array.isArray(value.rows) && value.rows.length === 100 &&
     value.rows.every(row => typeof row?.artist_name === 'string' && row.artist_name.trim() &&
       typeof row.song_name === 'string' && row.song_name.trim());
 }
@@ -363,34 +380,84 @@ function adoptChart(value) {
   chart = value.rows;
   chartDate = value.retrieved;
 }
-try { adoptChart(JSON.parse(localStorage.getItem(chartCache))); } catch {}
+function restoreChart(){
+  chartDate='';
+  chart=[];
+  try {adoptChart(JSON.parse(localStorage.getItem(chartCache())))} catch {}
+}
+restoreChart();
+countrySelect.onchange=()=>{
+  try {localStorage.setItem(countryKey,countrySelect.value)} catch {}
+  restoreChart();
+  if(!listChosen) topList=true;
+  refreshChart();
+  renderSearch();
+};
 let chartGeneration = 0;
 async function refreshChart() {
   const generation = ++chartGeneration;
   chartLoading = true;
-  renderSearch();
-  const urls = ['backend/charts/top-chords.json'];
-  if (navigator.onLine) urls.push('api/top-chords', chartUrl);
-  for (const url of urls) {
+  chartFresh = false;
+  lastChartCheck = Date.now();
+  updateBrowseControls(normalizeSearch(elements.search.value));
+  const country=countrySelect.value;
+  const live=chartUrl();
+  const snapshot='backend/charts/'+country+'.json';
+  async function readChart(url) {
     try {
-      const response = await fetch(url, {cache:'no-store', credentials:'omit', signal:AbortSignal.timeout(9000)});
-      if (!response.ok) continue;
-      const body = await response.text();
-      const value = url === chartUrl ? {source:chartUrl, retrieved:new Date().toISOString(), rows:parseChart(body)} : JSON.parse(body);
-      if (!validChart(value)) continue;
-      if (generation !== chartGeneration) return;
+      const res=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(url===snapshot?6000:25000)});
+      if (!res.ok) return false;
+      const value=url===live ? parseChart(await res.json()) : await res.json();
+      if (generation!==chartGeneration || !validChart(value)) return false;
+      const old=chartDate;
       adoptChart(value);
-      try { localStorage.setItem(chartCache, JSON.stringify({source:chartUrl,retrieved:chartDate,rows:chart})); } catch {}
-      renderSearch();
-      if (url !== urls[0]) break;
-    } catch {}
+      if(chartDate!==value.retrieved) return false;
+      if (url!==snapshot) chartFresh=navigator.onLine;
+      try { localStorage.setItem(chartCache(),JSON.stringify(value)); } catch {}
+      if (old!==chartDate && topList && !elements.search.value && !selectedArtist) renderSearch();
+      return true;
+    } catch {return false;}
   }
-  if (generation === chartGeneration) {
-    chartLoading = false;
-    if (!listChosen) topList = chart.length > 0;
-    renderSearch();
-  }
+  const saved=readChart(snapshot);
+  if (navigator.onLine && !(await readChart('api/top-chords?country='+country)) && generation===chartGeneration && navigator.onLine)
+    await readChart(live);
+  await saved;
+  if (generation !== chartGeneration) return;
+  chartLoading = false;
+  if (!listChosen) topList = true;
+  if(!elements.search.value && !selectedArtist && topList) renderSearch();
+  else updateBrowseControls(normalizeSearch(elements.search.value));
 }
+elements['full-chart'].onclick=()=>{
+  elements['chart-heading'].textContent='Top 100 · '+chartCountryName();
+  const index=chartIndex(browsableSongs(),false);
+  const rows=elements['chart-rows'];
+  rows.replaceChildren();
+  const dialog=elements['chart-dialog'];
+  let count=0;
+  for(const entry of chart) {
+    const song=index.get(chartKey(entry.artist_name)+'/'+chartKey(entry.song_name));
+    const li=element('li');
+    const label=element(song?'button':'span','chart-track',entry.song_name+' · '+entry.artist_name);
+    if(song) {
+      count++;
+      label.onclick=()=>{dialog.close();openSong(song)};
+    } else label.append(element('small','muted','Outside selected catalog'));
+    li.append(label);
+    rows.append(li);
+  }
+  elements['chart-summary'].textContent='Apple Music · '+new Date(chartDate).toLocaleDateString('en-US',{dateStyle:'medium'})+
+    ' · '+count+' of '+chart.length+' entries available in the selected catalog. Artists are ordered by first appearance.';
+  dialog.showModal();
+  dialog.scrollTop=0;
+};
+elements['chart-refresh'].onclick=refreshChart;
+function checkChartAge() {
+  if(!document.hidden && !chartLoading && navigator.onLine &&
+    (Date.now()-lastChartCheck>=3600000 || new Date(lastChartCheck).toDateString()!==new Date().toDateString())) refreshChart();
+}
+document.addEventListener('visibilitychange',checkChartAge);
+setInterval(checkChartAge,60000);
 window.addEventListener('online', refreshChart);
 window.addEventListener('offline', refreshChart);
 
@@ -593,6 +660,7 @@ async function loadCatalog() {
   elements.status.textContent = 'Loading song catalog…';
   try {
     catalog = { songs: await loadBrowserCatalog() };
+    window.dispatchEvent(new Event('catalog-loaded'));
     showCatalogStatus();
     renderSearch();
     return true;

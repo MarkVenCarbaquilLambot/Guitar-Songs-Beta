@@ -422,9 +422,9 @@ function mountChordLibrary(panel) {
   speakerBtn.title = 'Play chord';
   speakerBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-speaker"/></svg>';
 
-  const dotsWrap = element('div', 'chord-browser-dots');
-  dotsWrap.setAttribute('role', 'tablist');
-  dotsWrap.setAttribute('aria-label', 'Chord voicings');
+  const pages = element('div', 'voicing-pages');
+  pages.setAttribute('role', 'group');
+  pages.setAttribute('aria-label', 'Chord voicings');
 
   const handBtn = element('button', 'chord-browser-hand');
   handBtn.type = 'button';
@@ -439,7 +439,7 @@ function mountChordLibrary(panel) {
     <path d="M7 24 L3.5 20.5 C2.5 19.5 4 17.5 5.5 18.5 L9 22 Z" fill="#f5f5f5"/>
   </svg>`;
 
-  bottomBar.append(speakerBtn, dotsWrap, handBtn);
+  bottomBar.append(speakerBtn, pages, handBtn);
   stage.append(diagramWrap, bottomBar);
   browser.append(rootStrip, qualityStrip, stage);
   panel.append(browser);
@@ -513,7 +513,7 @@ function mountChordLibrary(panel) {
     if (voicingIndex >= list.length) voicingIndex = 0;
 
     diagramWrap.replaceChildren();
-    dotsWrap.replaceChildren();
+    pages.replaceChildren();
 
     if (!list.length) {
       diagramWrap.append(element('p', 'muted', 'Diagram unavailable for ' + chordName + '.'));
@@ -527,19 +527,23 @@ function mountChordLibrary(panel) {
     speakerBtn.onclick = () => playChordShape(current.shape);
     handBtn.onclick = () => showChordDiagrams([chordName], 'Guitar chord');
 
-    list.forEach((v, idx) => {
-      const dot = element('button', 'chord-browser-dot' + (idx === voicingIndex ? ' active' : ''));
-      dot.type = 'button';
-      dot.setAttribute('role', 'tab');
-      dot.setAttribute('aria-selected', String(idx === voicingIndex));
-      dot.setAttribute('aria-label', chordName + ' voicing ' + (idx + 1) + ' (' + v.label + ')');
-      dot.title = v.label;
-      dot.onclick = () => {
-        voicingIndex = idx;
+    function pageButton(label, target, description) {
+      const control=element('button','',label);
+      control.type='button';
+      control.title=description;
+      control.setAttribute('aria-label',description);
+      control.disabled=target<0 || target>=list.length;
+      if(target===voicingIndex) control.setAttribute('aria-current','page');
+      control.onclick=()=>{
+        voicingIndex=target;
         render();
+        pages.querySelector('[aria-current]')?.focus({preventScroll:true});
       };
-      dotsWrap.append(dot);
-    });
+      pages.append(control);
+    }
+    pageButton('‹',voicingIndex-1,'Previous voicing');
+    list.forEach((v,i)=>pageButton(String(i+1),i,chordName+' voicing '+(i+1)+' · '+v.label));
+    pageButton('›',voicingIndex+1,'Next voicing');
   }
 
   render();

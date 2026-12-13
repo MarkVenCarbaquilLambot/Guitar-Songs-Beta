@@ -1,52 +1,65 @@
-"""Save Ultimate Guitar's daily chord chart for browsers on static hosting."""
+"""Download country-specific Apple Music charts without a developer key."""
+import argparse
 import json
-from datetime import datetime, timezone
-from html.parser import HTMLParser
+from email.utils import parsedate_to_datetime
 from pathlib import Path
+from urllib.error import HTTPError
+from time import sleep
 from urllib.request import Request, urlopen
 
-SOURCE = 'https://www.ultimate-guitar.com/top/tabs?order=hitsdailygroup_desc&type=chords'
-SNAPSHOT = Path(__file__).with_name('top-chords.json')
+COUNTRIES = dict(ph='Philippines',au='Australia',br='Brazil',ca='Canada',fr='France',
+                 de='Germany',hk='Hong Kong', **{'in':'India'}, id='Indonesia',it='Italy',
+                 jp='Japan',my='Malaysia',mx='Mexico',nz='New Zealand',ng='Nigeria',
+                 sa='Saudi Arabia',sg='Singapore',za='South Africa',kr='South Korea',
+                 es='Spain',tw='Taiwan',th='Thailand',ae='United Arab Emirates',
+                 gb='United Kingdom',us='United States',vn='Vietnam')
+FOLDER = Path(__file__).parent
+
+def source(country):
+    if country not in COUNTRIES:
+        raise ValueError('Unsupported country')
+    return f'https://rss.marketingtools.apple.com/api/v2/{country}/music/most-played/100/songs.json'
+
+def normalize(feed,country):
+    if feed.get('country','').lower()!=country or len(feed.get('results',[]))!=100:
+        raise ValueError('Incomplete or incorrect chart')
+    rows = [dict(artist_name=r['artistName'].strip(),song_name=r['name'].strip()) for r in feed['results']]
+    if not all(r['artist_name'] and r['song_name'] for r in rows):
+        raise ValueError('Invalid track metadata')
+    return dict(country=country,source=source(country),
+                retrieved=parsedate_to_datetime(feed['updated']).isoformat(),rows=rows)
+
+def fetch_chart(country='ph'):
+    req=Request(source(country),headers={'Accept':'application/json','User-Agent':'GuitarSongs/3.2'})
+    for attempt in range(2):
+        try:
+            with urlopen(req,timeout=10) as response:
+                return normalize(json.loads(response.read(2000000))['feed'],country)
+        except HTTPError as err:
+            if attempt or err.code not in (502,503,504) or err.headers.get('Retry-After'):
+                raise
+        except TimeoutError:
+            if attempt:
+                raise
+        sleep(1)
 
 
-class ChartPage(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.rows = []
+def save(chart):
+    dest=FOLDER/(chart['country']+'.json')
+    tmp=dest.with_suffix('.tmp')
+    tmp.write_text(json.dumps(chart,ensure_ascii=False),encoding='utf-8')
+    tmp.replace(dest)
 
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if 'js-store' not in attrs.get('class', '').split() or 'data-content' not in attrs:
-            return
-        data = json.loads(attrs['data-content']).get('store', {}).get('page', {}).get('data', {})
-        while isinstance(data, dict):
-            data = next((data[k] for k in ('tabs', 'data', 'top_tabs') if k in data), [])
-        for row in data if isinstance(data, list) else []:
-            if isinstance(row, dict):
-                row = row.get('tab', row)
-            if isinstance(row, dict) and all(isinstance(row.get(k), str) and row[k].strip() for k in ('artist_name', 'song_name')):
-                self.rows.append({k: row[k].strip() for k in ('artist_name', 'song_name')})
-
-
-def fetch_chart():
-    req = Request(SOURCE, headers={'User-Agent': 'GuitarSongs/1.0', 'Accept': 'text/html'})
-    with urlopen(req, timeout=6) as response:
-        raw = response.read(4_000_001)
-    if len(raw) > 4_000_000:
-        raise ValueError('Unexpected chart size.')
-    page = ChartPage()
-    page.feed(raw.decode('utf-8'))
-    if not page.rows:
-        raise ValueError('The source did not return ranked songs.')
-    return dict(source=SOURCE, retrieved=datetime.now(timezone.utc).isoformat(), rows=page.rows[:100])
-
-
-if __name__ == '__main__':
-    try:
-        chart = fetch_chart()
-    except (ValueError, OSError) as err:
-        raise SystemExit(f'Chart refresh failed: {err}')
-    staged = SNAPSHOT.with_suffix('.tmp')
-    staged.write_text(json.dumps(chart, ensure_ascii=False), encoding='utf-8')
-    staged.replace(SNAPSHOT)
-    print(f'Saved {len(chart["rows"])} ranked songs.')
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('country',choices=[*COUNTRIES,'all'],default='ph',nargs='?')
+    choice=parser.parse_args().country
+    failed=False
+    for code in COUNTRIES if choice=='all' else [choice]:
+        try:
+            save(fetch_chart(code))
+            print('Saved',COUNTRIES[code])
+        except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+            failed=True
+            print('Could not refresh',code,exc)
+    raise SystemExit(int(failed))

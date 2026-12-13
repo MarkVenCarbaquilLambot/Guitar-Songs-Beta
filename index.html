@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#121212">
-  <title>Guitar Songs Beta 2.6</title>
+  <title>Guitar Songs Beta 3.2</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="appearance.js"></script>
@@ -24,6 +24,7 @@
   <script defer src="offline.js"></script>
 </head>
 <body>
+  <div class="ambient-canvas" aria-hidden="true"><div class="ambient-orb orb-1"></div><div class="ambient-orb orb-2"></div><div class="ambient-orb orb-3"></div></div>
   <svg class="icon-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="icon-tab-book" viewBox="0 0 24 24"><path d="M12 6v15M3 4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z"/><path d="M6 8h3m-3 4h3m6-4h3m-3 4h3"/></symbol>
     <symbol id="icon-tab-tuner" viewBox="0 0 24 24"><path d="M8 3v7a4 4 0 0 0 8 0V3m-4 11v7m-3 0h6M4 5v4m16-4v4"/></symbol>
@@ -60,6 +61,11 @@
       <button type="button" data-page="chords" aria-controls="chords-page"><svg aria-hidden="true"><use href="#icon-learn"/></svg><span>Learn</span></button>
       <button type="button" data-page="play" aria-controls="play-page"><svg aria-hidden="true"><use href="#icon-play"/></svg><span>Play</span></button>
     </nav>
+    <section class="pane-card">
+      <div class="pane-head"><h2>Set Lists</h2><button id="pane-manage" aria-label="Create set list" title="Create set list">+</button></div>
+      <div id="pane-lists"></div>
+      <button id="pane-generate">Generate Set List</button>
+    </section>
   </aside>
   <main class="shell">
     <div id="book-page">
@@ -79,7 +85,7 @@
 
       </div></div>
       <p id="offline-status" class="muted" role="status">Preparing offline copy…</p>
-      <div class="browse-lists" role="group" aria-label="Catalog lists"><button id="top-list" aria-pressed="true">Top 100 Songs</button><button id="primary-list" aria-pressed="false">All Songs</button><button id="recent-list" aria-pressed="false">Most Recent</button><h2 id="artist-songs-heading" hidden></h2><p id="chart-note" class="muted" role="status" hidden></p></div>
+      <div class="browse-lists" role="group" aria-label="Catalog lists"><button id="top-list" aria-pressed="true">Top 100 Songs</button><button id="primary-list" aria-pressed="false">All Songs</button><button id="recent-list" aria-pressed="false">Most Recent</button><h2 id="artist-songs-heading" hidden></h2><div id="chart-info" hidden><span id="chart-note" class="muted" role="status"></span><button type="button" id="full-chart">Full chart</button><button type="button" id="chart-refresh" aria-label="Refresh Top 100" title="Refresh Top 100">↻</button></div></div>
       <ul id="results" class="song-list" aria-label="Songs"></ul>
       <nav id="catalog-pagination" aria-label="Catalog pages" hidden>
         <button id="catalog-previous" type="button">Previous</button>
@@ -404,6 +410,11 @@
     <p id="workbook-import-summary"></p>
     <button id="workbook-import-save" class="accent" type="button">Import workbook</button>
   </dialog>
+  <dialog id="chart-dialog" class="app-dialog" aria-labelledby="chart-heading">
+    <div class="dialog-head"><h2 id="chart-heading">Apple Music · Top 100</h2><form method="dialog"><button aria-label="Close chart">×</button></form></div>
+    <p class="muted" id="chart-summary"></p>
+    <ol id="chart-rows"></ol>
+  </dialog>
   <dialog id="guest-setlist-dialog" class="app-dialog" aria-labelledby="guest-setlist-title">
     <div class="dialog-head"><h2 id="guest-setlist-title">My Set List</h2><form method="dialog"><button type="submit" aria-label="Close My Set List">×</button></form></div>
     <p id="guest-setlist-status" class="widget-message" role="status"></p>
@@ -428,8 +439,19 @@
       <input id="setlist-import-file" type="file" accept=".json,application/json" hidden>
     </div>
     <p id="setlist-transfer-status" class="muted" role="status" hidden></p>
+    <h3>Top 100</h3>
+    <div class="account-form"><label>Chart country<select id="chart-country"><option value="ph">Philippines</option><option value="au">Australia</option><option value="br">Brazil</option><option value="ca">Canada</option><option value="fr">France</option><option value="de">Germany</option><option value="hk">Hong Kong</option><option value="in">India</option><option value="id">Indonesia</option><option value="it">Italy</option><option value="jp">Japan</option><option value="my">Malaysia</option><option value="mx">Mexico</option><option value="nz">New Zealand</option><option value="ng">Nigeria</option><option value="sa">Saudi Arabia</option><option value="sg">Singapore</option><option value="za">South Africa</option><option value="kr">South Korea</option><option value="es">Spain</option><option value="tw">Taiwan</option><option value="th">Thailand</option><option value="ae">United Arab Emirates</option><option value="gb">United Kingdom</option><option value="us">United States</option><option value="vn">Vietnam</option></select></label>
+    <small class="muted">Apple Music’s most-played songs. Artists appear in the order they first enter the chart.</small></div>
     <h3>Appearance</h3>
     <div class="account-form theme-form">
+      <label>Liquid Glass <select id="glass"><option value="on">On</option><option value="off">Off</option></select></label>
+      <div id="glass-options">
+        <label>Glass style<select id="glass-tint"><option value="clear">Clear</option><option value="tinted">Tinted</option></select></label>
+        <label>Blur intensity <output id="blur-value"></output><input type="range" min="4" max="36" value="22" id="blur"></label>
+        <label>Surface opacity <output id="opacity-value"></output><input type="range" min="2" max="20" value="7" id="opacity"></label>
+        <label>Edge highlight <output id="edge-value"></output><input type="range" min="5" max="48" value="24" id="edge"></label>
+        <label class="reduce-glass"><input id="reduce-glass" type="checkbox"> Reduce transparency</label>
+      </div>
       <label>Display mode <select id="display-mode"><option value="light">Light</option><option value="dark">Dark</option></select></label>
       <label>Accent style <select id="accent-style"><option value="solid">Solid color</option><option value="gradient">Gradient</option></select></label>
       <label>Accent color <input id="accent-color" type="color" value="#32e271"></label>
@@ -477,6 +499,9 @@
     <div class="manual-content">
       <h3>Switch tools</h3>
 <p>Songbook opens your catalog. Tools contains Tuner and Metronome. Learn opens the chord and scale library. Play offers three chord games with 20 stages each.</p>
+      <p>On mobile, swipe left or right between the four main pages. In Play, tap Start Stage on any unlocked row. In Learn → Browse Chords, use the numbers and arrows to change fingerings.</p>
+      <h3>Country charts</h3>
+      <p>In Settings → Top 100, choose a country. The Philippines is selected initially. Songs follow Apple Music’s most-played chart. Artists follow their first appearance. Full chart includes tracks outside your selected songbook. Saved means you are viewing an offline copy.</p>
       <p><svg aria-hidden="true"><use href="#icon-donate"/></svg> Opens Donate &amp; App Downloads. <svg aria-hidden="true"><use href="#icon-manual"/></svg> Opens this manual.</p>
       <h3>Find a song</h3>
       <p>Search the Songbook by title or artist, or select <strong>Search by lyrics</strong> and enter a phrase. Collaborations appear under each credited artist. On a song page, use the search field above the title to open your next song.</p>
@@ -499,6 +524,7 @@
       <p>Put a chord before its lyric, as in <code>[G]First line</code>. For chords above a lyric, type <code>&gt; G D Em C</code> on the line before the lyric. You can also use <code>&lt;G D Em C&gt;</code> for a chord-only line. Use <code>{Verse 1}</code> for a section heading.</p>
       <p><svg aria-hidden="true"><use href="#icon-delete"/></svg> Tap the trash icon to display the song title in a confirmation banner. Choose <strong>Delete song</strong> to proceed or <strong>Cancel</strong> to keep it.</p>
       <h3>Organize set lists</h3>
+      <p>Choose Generate Set List and enter an artist, concert or mood. Open Online sources to review the results, then save up to 15 matching songs. Search requires an internet connection. Run the included Python server for concert and playlist searches. Static sites search public playlists only.</p>
       <p>Tap the <svg aria-hidden="true"><use href="#icon-list-view"/></svg> <strong>My Set List</strong> icon in the Songbook or on a song page. Create or rename a list, use the open icon to load a song, arrows to reorder it, or the trash icon to remove it. Tap <svg aria-hidden="true"><use href="#icon-list-add"/></svg> the list-with-plus icon on a song page to add that song directly.</p>
       <h3>Back up or transfer your songbook</h3>
       <p>In <svg aria-hidden="true"><use href="#icon-settings"/></svg> <strong>Settings</strong>, tap <svg aria-hidden="true"><use href="#icon-download"/></svg> <strong>Download Excel</strong> to export Set A, Set B, All Sets or your latest Excel upload. On the receiving device, tap <svg aria-hidden="true"><use href="#icon-upload"/></svg> <strong>Upload Excel</strong>, select the workbook, review the changes, and tap <strong>Import workbook</strong>. Keep the <strong>Song ID</strong> column and <strong>Set Lists</strong> worksheet when transferring a backup.</p>
