@@ -50,6 +50,14 @@ function changeSetList(data, owner, input, secret, fail) {
         fail(400, 'Invalid set list action.');
     }
   }
+  if (['add', 'create'].includes(input.action) && song && Number.isInteger(input.shift)) {
+    const amount = input.shift % 12;
+    if (amount) list.shifts = {...list.shifts, [song.id]:amount};
+    else if (list.shifts) delete list.shifts[song.id];
+  }
+  if (['remove','replace-songs'].includes(input.action) && list.shifts) {
+    list.shifts = Object.fromEntries(Object.entries(list.shifts).filter(([id]) => list.songIds.includes(id)));
+  }
   return list;
 }
 
@@ -137,19 +145,19 @@ function changeSetList(data, owner, input, secret, fail) {
     return { list };
   }
 
-  function openListSong(song) {
+  function openListSong(song, list) {
     if (guestDialog.open) guestDialog.close();
-    openSong(song);
+    openSong(song, savedShift(list, song.id));
   }
 
-  function songRow(parent, label, song) {
+  function songRow(parent, label, song, list) {
     const entry = row(parent, label);
     if (song) {
-      const title = button(label, () => openListSong(song));
+      const title = button(label, () => openListSong(song, list));
       title.className = 'list-song-title';
       entry.firstElementChild.replaceWith(title);
       entry.onclick = event => {
-        if (event.target === entry) openListSong(song);
+        if (event.target === entry) openListSong(song, list);
       };
     }
     return entry;
@@ -447,10 +455,10 @@ function changeSetList(data, owner, input, secret, fail) {
       if (!list.songIds.length) editor.append(element('p', 'muted', 'This set list is empty.'));
       list.songIds.forEach((id, index) => {
         const song = songs.find(entry => entry.id === id);
-        const entry = songRow(editor, (index + 1) + '. ' + (song ? song.title + ' · ' + songCredit(song) : 'Unavailable song'), song);
+        const entry = songRow(editor, (index + 1) + '. ' + (song ? song.title + ' · ' + songCredit(song) + ' · ' + displayKey(song, savedShift(list,id)) : 'Unavailable song'), song, list);
         if (song) entry.append(iconButton('icon-open', 'Open ' + song.title, () => {
           parent.closest('dialog')?.close();
-          openSong(song);
+          openSong(song, savedShift(list, id));
         }));
         const up = button('↑', () => change('move', { songId: id, direction: -1 }));
         const down = button('↓', () => change('move', { songId: id, direction: 1 }));
@@ -506,11 +514,12 @@ function changeSetList(data, owner, input, secret, fail) {
     songAdd.setAttribute('aria-expanded', 'true');
     const requestAdd = async values => {
       try {
-        const { list } = guestLists({ ...values, songId });
+        const update = lists.some(l => l.id === values.id && l.songIds.includes(songId));
+        const { list } = guestLists({ ...values, songId, shift: semitones });
         if (songId !== currentSong.id || elements.song.hidden) return;
         songPicker.hidden = true;
         songAdd.setAttribute('aria-expanded', 'false');
-        songStatus.textContent = 'Added to ' + list.name + '.';
+        songStatus.textContent = (update ? 'Updated in ' : 'Added to ') + list.name + ' · ' + (displayKey(currentSong, semitones) === '—' ? 'Original pitch' : displayKey(currentSong, semitones));
       } catch (error) {
         songStatus.textContent = error.message;
       }
@@ -528,8 +537,11 @@ function changeSetList(data, owner, input, secret, fail) {
       suggestions.replaceChildren();
       for (const list of lists.filter(item => normalizeSearch(item.name).includes(normalizeSearch(input.value)))) {
         const added = list.songIds.includes(songId);
-        const choice = button(list.name + (added ? ' · Added' : ''), () => requestAdd({ action: 'add', id: list.id }));
-        choice.disabled = added;
+        const changed = added && savedShift(list, songId) !== semitones % 12;
+        const key = displayKey(currentSong, semitones);
+        const label = key === '—' ? 'original pitch' : key;
+        const choice = button(list.name + (changed ? ' · Update to ' + label : added ? ' · Saved ' + label : ' · Add in ' + label), () => requestAdd({ action: 'add', id: list.id }));
+        choice.disabled = added && !changed;
         suggestions.append(choice);
       }
       const existing = lists.some(item => normalizeSearch(item.name) === normalizeSearch(input.value));
@@ -578,8 +590,8 @@ function changeSetList(data, owner, input, secret, fail) {
         item.disabled = !song;
         item.append(element('strong','',(n+1)+'. '+(song?.title || 'Unavailable')));
         if (song) {
-          item.append(element('small','',songCredit(song)));
-          item.onclick=()=>openListSong(song);
+          item.append(element('small','',songCredit(song) + ' · ' + displayKey(song, savedShift(list,id))));
+          item.onclick=()=>openListSong(song, list);
         }
         group.append(item);
       });
@@ -618,7 +630,7 @@ function changeSetList(data, owner, input, secret, fail) {
   function encodeSharePayload(lists) {
     const compact = {
       v: 1,
-      l: lists.map(l => ({ n: l.name, s: l.songIds }))
+      l: lists.map(l => ({ n: l.name, s: l.songIds, ...(l.songIds.some(id => savedShift(l,id)) ? {t:l.songIds.map(id => savedShift(l,id))} : {}) }))
     };
     const json = JSON.stringify(compact);
     const bytes = new TextEncoder().encode(json);
@@ -645,12 +657,14 @@ function changeSetList(data, owner, input, secret, fail) {
       incoming = parsed.setLists.map(l => ({
         name: String(l.name || 'Imported Set List').slice(0, 80),
         songIds: Array.isArray(l.songIds) ? l.songIds : [],
+        shifts: l.shifts || {},
         songs: Array.isArray(l.songs) ? l.songs : []
       }));
     } else if (parsed && Array.isArray(parsed.l)) {
       incoming = parsed.l.map(l => ({
         name: String(l.n || 'Imported Set List').slice(0, 80),
         songIds: Array.isArray(l.s) ? l.s : [],
+        shifts: Object.fromEntries((Array.isArray(l.s) ? l.s : []).map((id,i) => [id,l.t?.[i]])),
         songs: []
       }));
     } else {
@@ -663,27 +677,28 @@ function changeSetList(data, owner, input, secret, fail) {
     let addedSongs = 0;
 
     for (const item of incoming) {
-      const resolvedIds = [];
+      const resolvedIds = [], shifts = {};
       const seen = new Set();
       for (let i = 0; i < item.songIds.length; i++) {
         const id = item.songIds[i];
         let match = dbSongs.find(s => s.id === id);
         if (!match && item.songs[i]) {
           const meta = item.songs[i];
-          const t = cleanTrackText(meta.title);
-          const a = cleanTrackText(meta.artist);
-          match = dbSongs.find(s => cleanTrackText(s.title) === t && cleanTrackText(s.artist) === a) ||
-            dbSongs.find(s => cleanTrackText(s.title) === t);
+          const t = trackKey(meta.title);
+          const a = trackKey(meta.artist);
+          match = dbSongs.find(s => trackKey(s.title) === t && trackKey(s.artist) === a) ||
+            dbSongs.find(s => trackKey(s.title) === t);
         }
         if (match && !seen.has(match.id)) {
           seen.add(match.id);
           resolvedIds.push(match.id);
+          if (savedShift(item,id)) shifts[match.id] = savedShift(item,id);
         }
       }
       const dup = existing.find(e => normalizeSearch(e.name) === normalizeSearch(item.name) &&
-        e.songIds.length === resolvedIds.length && e.songIds.every((id, idx) => id === resolvedIds[idx]));
+        e.songIds.length === resolvedIds.length && e.songIds.every((id, idx) => id === resolvedIds[idx] && savedShift(e,id) === (shifts[id] || 0)));
       if (dup) continue;
-      existing.push({ id: randomId(), owner: 'guest', name: item.name, songIds: resolvedIds });
+      existing.push({ id: randomId(), owner: 'guest', name: item.name, songIds: resolvedIds, shifts });
       addedLists++;
       addedSongs += resolvedIds.length;
     }
@@ -724,6 +739,7 @@ function changeSetList(data, owner, input, secret, fail) {
           id: l.id,
           name: l.name,
           songIds: l.songIds,
+          shifts: l.shifts || {},
           songs: l.songIds.map(id => {
             const s = (catalog.songs || []).find(x => x.id === id);
             return s ? { id: s.id, title: s.title, artist: s.artist } : { id };

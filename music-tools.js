@@ -9,7 +9,7 @@ function showTool(page, remember = true) {
   else if (remember) previousTools.push(activeTool);
   if (activeTool === 'tuner') stopTuner();
   if (activeTool === 'metronome') stopMetronome();
-  if (activeTool === 'book') pauseScroll();
+  if (activeTool === 'book') { pauseScroll(); songAudio.pause(); resetYouTube(); }
   if (activeTool === 'practice') leavePractice();
   elements[activeTool + '-page'].hidden = true;
   activeTool = page;

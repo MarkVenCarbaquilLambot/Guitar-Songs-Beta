@@ -1,0 +1,81 @@
+@media screen {
+  #find-missing,.no-chord-hit,#editor-sources,#finder-form,#finder-tools,
+  #artist-choices,#bulk-actions,#bulk-actions label,.finder-row,#find-from-empty,#editor-sources button {
+    display:flex;align-items:center;gap:10px
+  }
+  #find-missing {margin:18px clamp(8px,2vw,30px);padding:20px;flex-wrap:wrap;justify-content:space-between;
+    background:var(--soft);border:1px solid var(--fine);border-radius:18px}
+  #find-missing strong,#find-missing small,.finder-track strong,.finder-track small {display:block;overflow-wrap:anywhere}
+  #find-missing small,.finder-track small,#finder-footer,#finder-status,#editor-source-info {font-size:.84rem;color:var(--muted)}
+  #find-missing strong {font-size:1.1rem;margin-bottom:3px}
+  #find-from-empty svg,#editor-sources svg {width:20px;height:20px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round}
+  #find-from-empty {padding-inline:16px;font-size:.92rem}
+  #library #find-mobile {min-width:36px;min-height:36px;border:0;padding:5px;color:var(--accent);background:var(--soft)}
+  .site-header #find-desktop {color:var(--accent)}
+  #song-search-results .no-chord-hit {padding:12px;justify-content:space-between;font-size:.86rem;flex-wrap:wrap}
+  #song-search-results .find-missing {min-height:38px;color:var(--accent)}
+  #chord-finder {width:min(720px,100%);overscroll-behavior:contain}
+  #finder-form {margin-top:16px}
+  #finder-query {width:0;flex:1;min-height:44px;background:var(--soft);border:1px solid var(--fine);padding:9px 14px}
+  #finder-submit {min-width:91px}
+  #finder-tools {justify-content:space-between;margin:12px 0}
+  #finder-status {margin:0;overflow-wrap:anywhere}
+  #finder-cancel {min-height:34px;padding:5px 14px;font-size:.82rem;flex:none}
+  #finder-progress {height:5px;width:100%;display:block;margin:6px 0 12px;accent-color:var(--accent)}
+  #chord-finder.finding .finder-row {opacity:.72}
+  #artist-choices {gap:6px;flex-wrap:wrap;max-height:138px;overflow:auto;margin-bottom:10px;padding:3px}
+  #artist-choices button,#editor-sources button {font-weight:550;font-size:.85rem;border:1px solid var(--fine);background:var(--soft)}
+  #artist-choices button {min-height:34px;padding:6px 12px}
+  #artist-choices [aria-pressed=true],#editor-sources button:hover {border-color:var(--accent);color:var(--accent)}
+  #bulk-actions {position:sticky;top:69px;z-index:1;padding:10px;gap:8px;
+    border:1px solid var(--fine);background:var(--surface);box-shadow:var(--depth);border-radius:16px;margin-block:12px;flex-wrap:wrap}
+  html[data-glass=on][data-reduce=false] #bulk-actions {background:var(--face),var(--veil);backdrop-filter:blur(24px)}
+  #bulk-actions button,.finder-row button {min-height:36px;font-size:.83rem;font-weight:630;padding:7px 14px}
+  #bulk-actions label {font-size:.9rem;margin-right:auto;cursor:pointer}
+  #chord-finder input[type=checkbox] {width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent);flex:none}
+  #finder-results {list-style:none;margin:0;padding:0}
+  .finder-row {padding:12px 6px;border-top:1px solid var(--fine);gap:13px}
+  .finder-row:has(input:checked) {background:color-mix(in srgb,var(--accent) 7%,transparent)}
+  .finder-track {flex:1;min-width:0}
+  .finder-track strong {line-height:1.35}
+  .finder-track small {margin-top:2px}
+  .finder-track .finder-note,#editor-source-info {color:var(--accent)}
+  .finder-track .error {color:var(--ink)}
+  .finder-track .finder-note:empty {display:none}
+  .finder-row button {color:var(--accent);border-color:var(--fine);background:var(--soft);min-width:84px}
+  .finder-row button:hover {border-color:var(--accent)}
+  #finder-footer {padding-top:12px;border-top:1px solid var(--fine);font-size:.8rem}
+  #editor-sources {margin:14px 0 0;flex-wrap:wrap;gap:8px}
+  #song-editor-form {max-width:none}
+  #song-editor-form label {font-size:.88rem;font-weight:550}
+  #song-editor-form :is(input,textarea) {font-size:1rem;font-weight:400}
+  #song-editor-sheet {min-height:245px}
+  #song-editor:has(#editor-source-info:not([hidden])) #song-editor-form {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #song-editor:has(#editor-source-info:not([hidden])) #song-editor-form > * {grid-column:1/-1;min-width:0}
+  #song-editor:has(#editor-source-info:not([hidden])) #song-editor-artist-field {grid-area:1/1}
+  #song-editor:has(#editor-source-info:not([hidden])) #song-editor-name-label {grid-area:1/2}
+  #song-editor:has(#editor-source-info:not([hidden])) #song-editor-form > label:has(#song-editor-additional-artists),
+  #song-editor:has(#editor-source-info:not([hidden])) #song-editor-form > label:has(#song-editor-youtube) {display:none}
+  #song-editor:has(#editor-source-info:not([hidden])) #song-editor-save {position:sticky;bottom:0;justify-self:stretch;box-shadow:0 6px 18px #0003}
+  #song-editor:has(#editor-source-info:not([hidden])) #song-editor-status {color:var(--ink);font-size:.91rem}
+  #song .control-row #key {white-space:nowrap}
+  #song-setlist-picker .setlist-matches button {font-size:.9rem}
+  @media (max-width:550px) {
+    #find-missing {padding:14px}
+    #find-from-empty {width:100%;justify-content:center}
+    #bulk-actions {border-radius:14px;gap:6px;padding:9px}
+    #bulk-actions label {flex-basis:100%;min-height:24px}
+    #bulk-actions button {flex:1 1 auto;font-size:.79rem;padding:6px 8px}
+    #finder-form {gap:6px}
+    #finder-submit {min-width:68px;padding-inline:10px}
+    .finder-row {gap:9px;padding-inline:1px}
+    .finder-track strong {font-size:.94rem}
+    .finder-track small {font-size:.78rem}
+    .finder-row button {min-width:67px;padding-inline:8px}
+    #chord-finder .dialog-head h2 {font-size:1.1rem}
+    #editor-sources button {font-size:.82rem}
+    #song-editor:has(#editor-source-info:not([hidden])) #song-editor-form {display:flex;flex-direction:column}
+    #song-editor-sheet {min-height:184px}
+    #song .control-row #key {font-size:.8rem}
+  }
+}

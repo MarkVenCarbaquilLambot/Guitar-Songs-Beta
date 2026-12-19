@@ -329,6 +329,7 @@ function showChordDiagrams(names, title, lookup = false) {
 function renderChordReference(names) {
   const section = elements['song-chords'];
   section.hidden = !names.length;
+  elements['chord-count'].textContent = names.length;
   const list = elements['song-chord-buttons'];
   list.replaceChildren();
   for (const name of names.slice(0, 5)) list.append(chordDiagram(name));

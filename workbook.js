@@ -67,7 +67,7 @@ function workbookString(node) {
 
 const workbookMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const workbookHeaders = ['Artist', 'Song Title', 'Original Key', 'Chord Sheet', 'YouTube URL', 'Song ID', 'Additional Artists'];
-const setListHeaders = ['Set List ID', 'Set List Name', 'Song ID'];
+const setListHeaders = ['Set List ID', 'Set List Name', 'Song ID', 'Transpose (semitones)'];
 const portableId = /^[a-zA-Z0-9_-]{1,128}$/;
 
 function youtubeVideoId(value) {
@@ -116,7 +116,7 @@ async function readSongWorkbook(file) {
     : [];
 
   const rows = [...sheet.getElementsByTagNameNS('*', 'row')];
-  function cells(row) {
+  function cells(row, numberColumn) {
     const result = new Map();
     for (const cell of row.getElementsByTagNameNS('*', 'c')) {
       const column = cell.getAttribute('r')?.match(/^[A-Z]+/)?.[0];
@@ -127,7 +127,7 @@ async function readSongWorkbook(file) {
       if (type === 'inlineStr') result.set(column, workbookString(inline));
       else if (type === 's') result.set(column, strings[Number(value)]);
       else if (type === 'str') result.set(column, value);
-      else if (value !== undefined) result.set(column, Number.NaN);
+      else if (value !== undefined) result.set(column, column === numberColumn && (!type || type === 'n') ? Number(value) : Number.NaN);
     }
     return result;
   }
@@ -137,7 +137,7 @@ async function readSongWorkbook(file) {
     ? [...cells(firstRow)] : [];
   const columns = workbookHeaders.map((header, index) => {
     const matches = headerCells.filter(([, value]) => typeof value === 'string' && value.trim() === header);
-    if (matches.length > 1 || (!matches.length && index < 4)) throw new Error('Expected one column named ' + header + ' in row 1.');
+    if (matches.length > 1 || (!matches.length && index < 4 && index !== 2)) throw new Error('Expected one column named ' + header + ' in row 1.');
     return matches[0]?.[0];
   });
 
@@ -151,7 +151,8 @@ async function readSongWorkbook(file) {
   });
   const songs = [];
   const artists = new Map();
-  const identities = new Set();
+  const identities = new Map();
+  let knownIdentities;
   const songIds = new Set();
   const explicitSongIds = new Set();
   const legacyIds = new Map();
@@ -172,10 +173,10 @@ async function readSongWorkbook(file) {
     });
     if (fields.every(value => value === undefined || (typeof value === 'string' && !value.trim()))) continue;
     const number = row.getAttribute('r');
-    if (!fields.slice(0, 4).every(value => typeof value === 'string' && value.trim())) {
-      throw new Error('Row ' + number + ' must contain text in all four song columns.');
+    if (![fields[0],fields[1],fields[3]].every(value => typeof value === 'string' && value.trim())) {
+      throw new Error('Row ' + number + ' must contain an artist, song title and chord sheet.');
     }
-    const [artist, title, originalKey, chords, url = '', savedId = '', credits = ''] = fields;
+    const [artist, title, originalKey = '', chords, url = '', savedId = '', credits = ''] = fields;
     if (typeof url !== 'string' || (url.trim() && !youtubeVideoId(url.trim()))) {
       throw new Error('Invalid YouTube video URL in row ' + number + '.');
     }
@@ -183,13 +184,21 @@ async function readSongWorkbook(file) {
       throw new Error('Invalid Song ID in row ' + number + '.');
     }
     if (typeof credits !== 'string') throw new Error('Invalid Additional Artists in row ' + number + '.');
+    if (typeof originalKey !== 'string') throw new Error('Invalid key in row ' + number + '.');
     const key = originalKey.trim().replaceAll('♯', '#').replaceAll('♭', 'b');
-    if (!/^[A-G][#b]?m?$/.test(key)) throw new Error('Invalid key in row ' + number + '.');
+    if (key && !/^[A-G][#b]?m?$/.test(key)) throw new Error('Invalid key in row ' + number + '.');
     const artistName = songIdentity(artist);
     const songTitle = songIdentity(title);
     const identity = JSON.stringify([artistName, songTitle]);
-    if (identities.has(identity)) throw new Error('Duplicate song in row ' + number + '.');
-    identities.add(identity);
+    // A backup can contain two existing arrangements from the default sets.
+    // Only accept duplicated names if distinct, explicit IDs identify those originals.
+    if (identities.has(identity)) {
+      knownIdentities ||= new Map(catalog.songs.map(s => [s.id,songPair(s)]));
+      const previous = identities.get(identity);
+      const matches = id => id && knownIdentities.get(id) === identity;
+      if (!matches(previous) || !matches(savedId.trim())) throw new Error('Duplicate song in row ' + number + '.');
+    }
+    identities.set(identity, savedId.trim());
     if (!artists.has(artistName)) {
       artists.set(artistName, await workbookId(artistName));
     }
@@ -217,14 +226,15 @@ async function readSongWorkbook(file) {
     const listXml = await archive.xml(part(link));
     const [head, ...entries] = listXml.getElementsByTagNameNS('*', 'row');
     const headers = head ? [...cells(head)] : [];
-    const fields = setListHeaders.map(header => {
+    const fields = setListHeaders.map((header, index) => {
       const matches = headers.filter(([, value]) => value === header);
+      if (!matches.length && index === 3) return null;
       if (matches.length !== 1) throw new Error('Expected one Set Lists column named ' + header + '.');
       return matches[0][0];
     });
     for (const entry of entries) {
-      const values = cells(entry);
-      const [id = '', name = '', songId = ''] = fields.map(column => values.get(column));
+      const values = cells(entry, fields[3]);
+      const [id = '', name = '', songId = '', shift = ''] = fields.map(column => values.get(column));
       if (id === '' && name === '' && songId === '') continue;
       if (typeof id !== 'string' || !portableId.test(id) || typeof name !== 'string' ||
           !name.trim() || name.trim().length > 80 || (songId !== '' && !songIds.has(songId))) {
@@ -234,6 +244,11 @@ async function readSongWorkbook(file) {
       const list = setLists.get(id);
       if (list.name !== name.trim()) throw new Error('Conflicting names for the same set list.');
       if (songId && !list.songIds.includes(songId)) list.songIds.push(songId);
+      if (songId && shift !== '') {
+        const n = Number(shift);
+        if (!Number.isInteger(n) || Math.abs(n) >= 12) throw new Error('Invalid transpose value for ' + name);
+        if (n) (list.shifts ||= {})[songId] = n;
+      }
     }
   }
   return { songs, setLists: [...setLists.values()], explicitSongIds };
@@ -363,7 +378,7 @@ function makeSongWorkbook(songs, setLists = []) {
   const headers = [...workbookHeaders];
   const extraColumns = new Map();
   const songRows = songs.map(song => {
-    const fields = [song.artist, song.title, song.key, song.sheet, song.youtubeUrl || '', song.id, (song.additionalArtists || []).join('\n')];
+    const fields = [song.artist, song.title, song.key || '', song.sheet, song.youtubeUrl || '', song.id, (song.additionalArtists || []).join('\n')];
     const row = [];
     fields.forEach((value, field) => {
       const [first = '', ...rest] = excelChunks(value);
@@ -382,7 +397,7 @@ function makeSongWorkbook(songs, setLists = []) {
     const available = new Set(songs.map(song => song.id));
     sheets.push(['Set Lists', [setListHeaders, ...setLists.flatMap(list => {
       const ids = list.songIds.filter(id => available.has(id));
-      return (ids.length ? ids : ['']).map(id => [list.id, list.name, id]);
+      return (ids.length ? ids : ['']).map(id => [list.id, list.name, id, String(savedShift(list,id) || '')]);
     })]]);
   }
 

@@ -302,7 +302,7 @@ button.chord-label {
 @media print {
   @page { margin: 13mm; }
   body { background: #fff !important; color: #000 !important; }
-  body > :not(main), main > :not(#book-page), #book-page > :not(#song), #song > :not(.song-dock):not(.sheet) { display: none !important; }
+  body > :not(.app-layout), .app-layout > :not(main), main > :not(#book-page), #book-page > :not(#song), #song > :not(.song-dock):not(.sheet) { display: none !important; }
   main.shell { width: auto; padding: 0; margin: 0; }
   #song h1 { font-size: 24pt; }
   #song .artist, #song .original-key, #song .sheet h2 { color: #222 !important; }

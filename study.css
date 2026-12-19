@@ -114,8 +114,8 @@
   }
   :root[data-glass=on][data-theme=light] {--inner-base:#ffffff46}
   :root[data-glass=on][data-reduce=true] {--inner-base:var(--surface)}
-  html[data-glass=on] :is(#song .controls,#song #song-search,#song-chord-buttons .chord-diagram,
-    #sheet .sheet-section,#chords-page .lesson,#reverse-lab .detected,#reverse-frets label,
+  html[data-glass=on] :is(#song #song-search,#song-chord-buttons .chord-diagram,
+    #chords-page .lesson,#reverse-lab .detected,#reverse-frets label,
     #chord-browser .chord-browser-ui,#practice-panel .chord-diagram,#practice-panel .stage-row,
     #practice-panel .practice-neck,#practice-panel .ear-player,.tuner-headstock-area) {
     background:var(--inner-fill),var(--inner-base);
@@ -124,24 +124,12 @@
     -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(155%);
     backdrop-filter:blur(var(--glass-blur)) saturate(155%);
   }
-  html[data-glass=on] #song .song-dock {
-    background:color-mix(in srgb,var(--bg) 58%,transparent);
-    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(160%);
-    backdrop-filter:blur(var(--glass-blur)) saturate(160%);
-    border-radius:16px;
-  }
-  html[data-glass=on] #song .song-identity {
-    background:linear-gradient(125deg,hsl(var(--song-hue) 58% 33% / .8),#12332cbd);
-    border:1px solid #ffffff24;box-shadow:var(--inner-shine)
-  }
-  html[data-glass=on][data-theme=light] #song .song-identity {background-color:#112821}
-  html[data-glass=on] :is(#sheet .chord-line,#sheet .tab-lines,#reverse-frets input) {
+  html[data-glass=on] #reverse-frets input {
     background:color-mix(in srgb,var(--bg) 36%,transparent);
     box-shadow:inset 0 1px 3px #0001;border:1px solid var(--inner-line)
   }
   html[data-glass=on] :is(#tuner-page [data-open],#metronome-page [data-open],#practice-page [data-open],
-    #tuner-reset,.tuner-string-btn:not([aria-pressed=true]),#song #all-chords,#song .song-jump button,
-    #song .controls button:not(.accent,[aria-pressed=true]),#song .controls a.icon-button,
+    #tuner-reset,.tuner-string-btn:not([aria-pressed=true]),
     #reset-reverse,#all-courses,#chord-browser .chord-browser-speaker,#chord-browser .chord-browser-hand,
     .voicing-pages button:not([aria-current]),#practice-panel .practice-choices button,
     #practice-panel .page-line button,#practice-panel>button:not(.accent),#chords-page .lesson-body button:not(.accent,[aria-pressed=true])) {

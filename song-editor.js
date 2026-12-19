@@ -13,7 +13,7 @@ const editorSheet = elements['song-editor-sheet'];
 const importDialog = elements['workbook-import'];
 const importSummary = elements['workbook-import-summary'];
 const workbookInput = elements['song-workbook-file'];
-let editedSong;
+let editedSong, editorImport;
 let importedSongs = [];
 let pendingUpload;
 let importedLists = [];
@@ -34,9 +34,14 @@ async function persistSongs(songs, upload) {
   renderSearch();
 }
 
-function openSongEditor(song) {
+function openSongEditor(song, online) {
   pauseScroll();
   editedSong = song;
+  editorImport = online;
+  elements['editor-sources'].hidden = !!(song || online);
+  elements['editor-source-info'].hidden = !online;
+  elements['editor-source-info'].textContent = online ? 'From ' + online.source + ' · Review the chart before adding it. The key can stay blank.' : '';
+  elements['song-editor-save'].textContent = online ? 'Add to songbook' : 'Save song';
   editorForm.reset();
   editorStatus.hidden = true;
   elements['song-editor-title'].textContent = song ? 'Edit Song' : 'Add song';
@@ -48,8 +53,16 @@ function openSongEditor(song) {
   artistSuggestions.hidden = true;
   artistSuggestions.replaceChildren();
   editorSheet.value = song?.sheet || '';
+  if (online) {
+    elements['song-editor-title'].textContent = 'Preview chords';
+    editorArtist.value = online.artist;
+    editorName.value = online.title;
+    editorKey.value = online.key || '';
+    editorSheet.value = online.sheet;
+  }
   editor.showModal();
-  editorArtist.focus();
+  editor.scrollTop = 0;
+  if (!online) editorArtist.focus();
 }
 
 function showArtistSuggestions() {
@@ -95,7 +108,7 @@ async function songFromForm(sheet) {
   const title = editorName.value.trim();
   const key = editorKey.value.trim().replaceAll('♯', '#').replaceAll('♭', 'b');
   if (!artist || !title) throw new Error('Enter an artist and song title.');
-  if (!keyPattern.test(key)) throw new Error('Enter a key such as G, Bb, or F#m.');
+  if (key && !keyPattern.test(key)) throw new Error('Enter a key such as G, Bb, or F#m.');
   const youtubeUrl = editorYoutube.value.trim();
   if (youtubeUrl && !youtubeVideoId(youtubeUrl)) throw new Error('Enter a valid YouTube video URL.');
   const artistName = songIdentity(artist);
@@ -107,7 +120,7 @@ async function songFromForm(sheet) {
   let id = editedSong?.id || await workbookId(artistName, titleName);
   if (!editedSong && catalog.songs.some(song => song.id === id)) id = crypto.randomUUID();
   return {
-    id, defaultSet: editedSong?.defaultSet, uploaded: Boolean(editedSong?.uploaded),
+    ...editedSong, id, defaultSet: editedSong?.defaultSet, uploaded: Boolean(editedSong?.uploaded),
     artistId: sameArtist?.artistId || await workbookId(artistName),
     artist, additionalArtists: parseAdditionalArtists(artist, editorAdditionalArtists.value),
     title, key, sheet, youtubeUrl
@@ -122,14 +135,25 @@ editorForm.addEventListener('submit', async event => {
   submit.disabled = true;
   try {
     if (!sheet.trim()) throw new Error('Enter chords or lyrics.');
-    const song = await songFromForm(sheet);
-    await persistSongs([song]);
+    let song = await songFromForm(sheet);
+    let offlineWarning = false;
+    if (editorImport) {
+      const saved = await onlineFinder.save([{...song, sourceUrl:editorImport.sourceUrl}], editorImport.origin);
+      song = saved.songs[0];
+      offlineWarning = saved.cacheWarning;
+      onlineFinder.finish();
+    } else await persistSongs([song]);
     editor.close();
     showCatalogStatus('Saved ' + song.title + '.');
     openSong(song);
+    if (offlineWarning) {
+      elements['song-setlist-status'].textContent = 'Saved on this computer. Free browser storage and reload to keep an offline copy.';
+      elements['song-setlist-status'].hidden = false;
+    }
   } catch (error) {
     editorStatus.textContent = 'Could not save song. ' + error.message;
     editorStatus.hidden = false;
+    editorStatus.scrollIntoView({block:'nearest'});
   } finally {
     submit.disabled = false;
   }
@@ -198,7 +222,7 @@ async function previewWorkbookImport(file, scannedWorkbook) {
       claimed.add(id);
       ids.set(song.id, id);
       const next = {
-        ...song, id, defaultSet: current?.defaultSet, uploaded: true, artistId: artist?.artistId || song.artistId,
+        ...current, ...song, id, defaultSet: current?.defaultSet, uploaded: true, artistId: artist?.artistId || song.artistId,
         youtubeUrl: song.youtubeUrl ?? current?.youtubeUrl ?? '',
         additionalArtists: song.additionalArtists ?? current?.additionalArtists ?? []
       };
@@ -209,18 +233,27 @@ async function previewWorkbookImport(file, scannedWorkbook) {
       else added++;
       importedSongs.push(next);
     }
-    const merged = mergeSongCatalog(catalog, { songs: importedSongs }).songs;
-    if (new Set(merged.map(identityOf)).size !== merged.length) {
-      throw new Error('The workbook would create duplicate artist and title combinations.');
+    // Sets A and B may already contain two arrangements with the same name.
+    const editedIds = new Set(importedSongs.map(song => song.id));
+    const untouched = new Set(catalog.songs.filter(song => !editedIds.has(song.id)).map(identityOf));
+    for (const song of importedSongs) {
+      const name = identityOf(song);
+      const previous = existingById.get(song.id);
+      if (untouched.has(name) && (!previous || identityOf(previous) !== name)) {
+        throw new Error('The workbook would create a duplicate artist and title.');
+      }
+      untouched.add(name);
     }
 
     const localLists = new Map(readLocalSetLists().map(list => [list.id, list]));
     importedLists = workbook.setLists.map(list => ({
-      ...list, songIds: list.songIds.map(id => ids.get(id))
+      ...list, songIds: list.songIds.map(id => ids.get(id)),
+      shifts: Object.fromEntries(list.songIds.filter(id => savedShift(list,id)).map(id => [ids.get(id),savedShift(list,id)]))
     })).filter(list => {
       const previous = localLists.get(list.id);
       return !previous || list.name !== previous.name ||
-        JSON.stringify(list.songIds) !== JSON.stringify(previous.songIds);
+        JSON.stringify(list.songIds) !== JSON.stringify(previous.songIds) ||
+        list.songIds.some(id => savedShift(list,id) !== savedShift(previous,id));
     });
     pendingUpload = { name: file.name, ids: [...claimed], listIds: workbook.setLists.map(list => list.id) };
     importSummary.textContent = 'Add ' + added + ' songs, update ' + updated + ' songs, and import '
@@ -282,6 +315,9 @@ let exportWord = false;
 let exportGroups = [];
 function scopedExportSongs() {
   const scope = exportScope.value;
+  if (scope === 'recent-online') {
+    return catalog.songs.filter(song => song.importOrigin === 'search').sort((a,b) => b.importedAt - a.importedAt);
+  }
   if (scope === 'latest') {
     const ids = new Set(latestUpload?.ids || []);
     return catalog.songs.filter(song => ids.has(song.id));
@@ -294,7 +330,10 @@ function showExportArtists() {
   const matches = exportGroups.filter(group => normalizeSearch(group.name).includes(query));
   select.replaceChildren(...(query ? [] : [new Option('All artists','')]));
   for (const group of matches) select.add(new Option(group.name + ' (' + group.count + ')',songIdentity(group.name)));
-  elements['export-confirm'].disabled = query && !matches.length;
+  elements['export-confirm'].disabled = !matches.length;
+  elements['export-hint'].textContent = exportScope.value === 'recent-online'
+    ? (exportGroups.length ? 'Songs added through Find chords online, newest first. Artist batches and workbook uploads are excluded.' : 'Use Find chords online to add a song first.')
+    : exportScope.value === 'latest' ? 'Latest upload · ' + (latestUpload?.name || '') : !matches.length ? 'No artists in this selection.' : '';
 }
 function refreshExportArtists() {
   exportGroups = artistGroups(scopedExportSongs(), '');
@@ -310,6 +349,7 @@ function openExport(word) {
   elements['appearance-dialog']?.close();
   const latestOption = exportScope.querySelector('[value="latest"]');
   latestOption.disabled = !latestUpload;
+  exportScope.querySelector('[value=recent-online]').hidden = word;
   exportScope.value = 'all';
   refreshExportArtists();
   elements['export-hint'].textContent = latestUpload ? 'Latest upload: ' + latestUpload.name :
@@ -330,7 +370,7 @@ elements['export-confirm'].addEventListener('click', async () => {
     const songs = scopedExportSongs().filter(song => !artist || songArtists(song).some(name => songIdentity(name) === artist));
     if (word && !songs.length) throw new Error('No songs in this selection.');
     const ids = new Set(songs.map(song => song.id));
-    const lists = word ? [] : readLocalSetLists().filter(list => (!latestOnly || latestUpload.listIds.includes(list.id)) &&
+    const lists = word || scope === 'recent-online' ? [] : readLocalSetLists().filter(list => (!latestOnly || latestUpload.listIds.includes(list.id)) &&
       (!artist || list.songIds.some(id => ids.has(id))));
     let blob;
     if (word) {
@@ -341,7 +381,7 @@ elements['export-confirm'].addEventListener('click', async () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = (latestOnly ? 'latest-upload' : (word ? 'guitar-songbook-' : 'song-catalog-') + scope) + (artist ? '-' + artist.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0,80) : '') + (word ? '.docx' : '.xlsx');
+    link.download = (scope === 'recent-online' ? 'recently-imported-songs' : latestOnly ? 'latest-upload' : (word ? 'guitar-songbook-' : 'song-catalog-') + scope) + (artist ? '-' + artist.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0,80) : '') + (word ? '.docx' : '.xlsx');
     link.click();
     elements['workbook-export'].close();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -355,7 +395,7 @@ elements['export-confirm'].addEventListener('click', async () => {
 
 catalogReady.then(loaded => {
   if (!loaded) return;
-  for (const id of ['add-song', 'edit-song', 'delete-song', 'upload-songs', 'download-songs', 'download-word']) {
+  for (const id of ['add-song', 'add-artist-songs', 'edit-song', 'delete-song', 'upload-songs', 'download-songs', 'download-word']) {
     elements[id].disabled = false;
   }
 });

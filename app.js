@@ -11,10 +11,6 @@ let lyricsOnly = false;
 let browseByArtist = false;
 const songOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 let semitones = 0;
-let frameId = 0;
-let previousTime;
-let scrollPosition = 0;
-
 function parseCatalog(raw) {
   const data = JSON.parse(raw);
   const ids = new Set();
@@ -22,9 +18,9 @@ function parseCatalog(raw) {
     throw new Error('Invalid catalog format.');
   }
   for (const song of data.songs) {
-    if (!song || !['id', 'title', 'artistId', 'artist', 'key', 'sheet'].every(
+    if (!song || !['id', 'title', 'artistId', 'artist', 'sheet'].every(
       field => typeof song[field] === 'string' && song[field].trim()
-    ) || !keyPattern.test(song.key) || ids.has(song.id) ||
+    ) || (song.key !== '' && !keyPattern.test(song.key)) || ids.has(song.id) ||
       (song.additionalArtists !== undefined && (!Array.isArray(song.additionalArtists) ||
         song.additionalArtists.some(name => typeof name !== 'string' || !name.trim()))) ||
       (song.youtubeUrl !== undefined && (typeof song.youtubeUrl !== 'string' ||
@@ -42,15 +38,26 @@ function transposeNote(note, offset, notes) {
   return notes[((pitch % 12) + 12) % 12];
 }
 
-function transposeChord(chord) {
-  const offset = semitones % 12;
+function savedShift(list, id) {
+  const n = list?.shifts?.[id];
+  return Number.isInteger(n) && Math.abs(n) < 12 ? n : 0;
+}
+
+function displayKey(song, shift = 0) {
+  const step = shift % 12;
+  if (song.key) return transposeChord(song.key, step, song.key);
+  return step ? (step > 0 ? '+' : '−') + Math.abs(step) + ' st' : '—';
+}
+
+function transposeChord(chord, shift = semitones, key = currentSong.key || '') {
+  const offset = shift % 12;
   if (!offset || chord === 'N.C.') return chord;
   const match = chord.match(/^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/);
   if (!match) return chord;
   const [, root, quality, bass] = match;
-  const target = transposeNote(currentSong.key, offset, sharpNotes);
-  const flatKeys = currentSong.key.endsWith('m') ? ['D#', 'G#', 'A#'] : ['F', 'A#', 'D#', 'G#'];
-  const notes = currentSong.key.includes('b') || flatKeys.includes(target) ? flatNotes : sharpNotes;
+  const target = transposeNote(key || root, offset, sharpNotes);
+  const flatKeys = key.endsWith('m') ? ['D#', 'G#', 'A#'] : ['F', 'A#', 'D#', 'G#'];
+  const notes = (key || root).includes('b') || flatKeys.includes(target) ? flatNotes : sharpNotes;
   return transposeNote(root, offset, notes) + quality + (bass ? '/' + transposeNote(bass, offset, notes) : '');
 }
 
@@ -90,7 +97,7 @@ function renderList(list, songs) {
       attachSongArtwork(cover, song);
       button.append(cover);
     }
-    button.append(info, element('span', 'song-key', song.key));
+    button.append(info, element('span', 'song-key', song.key || '—'));
     button.addEventListener('click', () => openSong(song));
     item.append(button);
     list.append(item);
@@ -137,7 +144,14 @@ function renderSongSearch() {
   list.hidden = !query;
   const matches = query ? findSongs(query).slice(0, 20) : [];
   renderList(list, matches);
-  if (query && !matches.length) list.append(element('li', 'muted', 'No songs match your search.'));
+  if (query && !matches.length) {
+    const row = element('li', 'no-chord-hit');
+    const button = element('button', 'find-missing', 'Find chords online');
+    button.type = 'button';
+    button.onclick = () => onlineFinder.show('search', elements['song-search'].value);
+    row.append(element('span', 'muted', 'No matching songs.'), button);
+    list.append(row);
+  }
 }
 
 let searchGeneration = 0;
@@ -147,6 +161,10 @@ async function renderSearch(page = 0) {
   const generation = ++searchGeneration;
   const query = normalizeSearch(elements.search.value);
   updateBrowseControls(query);
+  const webAction = elements['find-missing'];
+  webAction.hidden = true;
+  for (const id of ['find-desktop', 'find-mobile']) elements[id].hidden = !query;
+  if (!query && elements['desktop-search'].value) elements['desktop-search'].value = '';
   let matches;
   if (elements['search-lyrics'].checked && query) {
     const phrase = query.replace(/\s+/g, ' ');
@@ -197,6 +215,11 @@ async function renderSearch(page = 0) {
   elements['catalog-page'].textContent = (page + 1) + ' / ' + Math.max(1, Math.ceil(total / pageSize));
   elements['catalog-previous'].onclick = () => renderSearch(page - 1);
   elements['catalog-next'].onclick = () => renderSearch(page + 1);
+  if (query && !total) {
+    webAction.hidden = false;
+    elements['missing-query'].textContent = 'No local matches for “' + elements.search.value.trim().slice(0, 100) + '”';
+    return;
+  }
   if (!total && !(topList && !query && !selectedArtist && !chart.length)) {
     const message = query ? 'No matches for this search.' : recentList && !selectedArtist ? 'Open a song to see it here.' : topList && chart.length && !selectedArtist ? 'No chart matches in the selected catalog.' : 'No songs in the selected catalog. Enable a default set or add songs in Settings.';
     elements.results.append(element('li', 'muted', message));
@@ -482,7 +505,7 @@ function prefixedChordRow(line) {
 
 function addSegment(line, label, lyric) {
   const segment = element('span', 'chord-segment');
-  segment.append(label, element('span', 'chord-lyric', lyric));
+  segment.append(label, element('span', lyric.trim() ? 'chord-lyric' : 'chord-lyric blank', lyric));
   line.append(segment);
 }
 
@@ -496,8 +519,11 @@ function angleChords(source, transform, interactive) {
 
 function sectionHeading(line) {
   const text = line.trim();
-  return text.match(/^\{([^{}]+)\}$/) ||
-    text.match(/^\[((?:intro|verse|pre[- ]chorus|chorus|chrous|post[- ]chorus|bridge|outro|instrumental(?: break)?|pre[- ]refrain|refrain|interlude|solos?|break|link)(?: \d+)?)\]$/i);
+  const custom = text.match(/^\{([^{}]+)\}$/);
+  if (custom) return custom;
+  // Standalone headings only. A chord such as [C] must remain a chord.
+  const name = text.replace(/\s*[:;|–-]$/, '').replace(/^\[([^\[\]]+)\]$/, '$1').trim();
+  return name.match(/^((?:intro(?:duction)?|verse|(?:pre|post)[- ]?chorus|chorus|chrous|bridge|outro|instrumental(?: break)?|pre[- ]?refrain|refrain|interlude|(?:guitar |piano |drum |bass )?solos?|break(?:down)?|link|tag|coda|hook|theme|ad[- ]?lib|ending|rap)(?:\s*(?:\d+|i{1,3}|iv|vi{0,3}|ix|x))?(?:\s+x\d+)?)$/i);
 }
 
 function makeChordSheet(source, transformChord = value => value, interactive = false, hideChords = false) {
@@ -547,13 +573,16 @@ function makeChordSheet(source, transformChord = value => value, interactive = f
 }
 
 function renderSheet() {
-  elements.key.value = transposeChord(currentSong.key);
+  elements.key.value = displayKey(currentSong, semitones);
+  elements.key.title = currentSong.key ? 'Current key' : 'Unknown original key. Transposition is shown in semitones.';
+  elements['card-key'].title = elements.key.title;
   elements['card-key'].textContent = elements.key.value;
   elements.reset.disabled = semitones === 0;
   const content = makeChordSheet(currentSong.sheet, transposeChord, !lyricsOnly, lyricsOnly);
   const sections = document.createDocumentFragment();
   let card, tabLines;
   for (const line of [...content.children]) {
+    if (!card && line.classList.contains('chord-space')) continue;
     if (!card || line.tagName === 'H2') {
       card = element('div', 'sheet-section');
       sections.append(card);
@@ -570,12 +599,13 @@ function renderSheet() {
     }
   }
   elements.sheet.replaceChildren(sections);
+  songReader.sheetChanged();
   const names = [...new Set(currentSong.sheet.split(/\r?\n/).flatMap(line => {
     const chordRow = prefixedChordRow(line);
     if (chordRow !== undefined) return chordRow.match(/\S+/g) || [];
     if (sectionHeading(line)) return [];
     return chordMarkers(line).flatMap(mark => mark[2] === undefined ? [mark[1]] : mark[2].trim().split(/\s+/).filter(Boolean));
-  }).filter(chord => chord !== 'N.C.').map(transposeChord))];
+  }).filter(chord => chord !== 'N.C.').map(name => transposeChord(name)))];
   if (typeof renderChordReference === 'function') renderChordReference(lyricsOnly ? [] : names);
 }
 
@@ -587,10 +617,12 @@ function renderRecommendations(song) {
   elements['no-recommendations'].hidden = similar.length > 0;
 }
 
-function openSong(song) {
+function openSong(song, shift = 0) {
   showTool('book');
   pauseScroll();
   currentSong = song;
+  songReader.open(song);
+  songAudio.open(song);
   const art = elements['current-art'];
   attachSongArtwork(art, {artist:song.artist, title:''});
   let hue = 2166136261;
@@ -603,7 +635,7 @@ function openSong(song) {
   elements['song-setlist-picker'].hidden = true;
   elements['song-add-setlist'].setAttribute('aria-expanded', 'false');
   elements['song-setlist-status'].hidden = true;
-  semitones = 0;
+  semitones = Number.isInteger(shift) ? shift % 12 : 0;
   elements.title.textContent = song.title;
   elements.title.title = song.title;
   elements.artist.replaceChildren();
@@ -614,7 +646,7 @@ function openSong(song) {
     elements.artist.append(link);
   });
   rememberSong(song.id);
-  elements["original-key"].textContent = song.key;
+  elements["original-key"].textContent = song.key || 'Unknown';
   renderSheet();
   renderRecommendations(song);
   elements.library.hidden = true;
@@ -625,25 +657,7 @@ function openSong(song) {
 }
 
 function pauseScroll() {
-  cancelAnimationFrame(frameId);
-  frameId = 0;
-  previousTime = undefined;
-  elements.scroll.textContent = 'Auto-scroll';
-}
-
-function scrollFrame(time) {
-  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-  if (window.scrollY >= maxScroll - 1) {
-    pauseScroll();
-    return;
-  }
-  // Preserve fractional movement at slow speeds while allowing manual scrolling.
-  if (Math.abs(window.scrollY - scrollPosition) >= 2) scrollPosition = window.scrollY;
-  const elapsed = Math.min(time - (previousTime ?? time), 50);
-  scrollPosition += elapsed * scrollSpeed * 0.009;
-  previousTime = time;
-  window.scrollTo(0, scrollPosition);
-  frameId = requestAnimationFrame(scrollFrame);
+  songReader.pause();
 }
 
 function mergeSongCatalog(base, changes) {
@@ -693,6 +707,8 @@ elements['song-search'].addEventListener('keydown', event => {
 function returnToLibrary() {
   pauseScroll();
   elements.song.hidden = true;
+  songAudio.close();
+  songReader.close();
   resetYouTube();
   elements.library.hidden = false;
   renderSearch();
@@ -718,28 +734,6 @@ elements['song-lyrics'].addEventListener('click', () => {
 elements.down.addEventListener('click', () => { semitones--; renderSheet(); });
 elements.up.addEventListener('click', () => { semitones++; renderSheet(); });
 elements.reset.addEventListener('click', () => { semitones = 0; renderSheet(); });
-let scrollSpeed = 3;
-function changeSpeed(delta) {
-  scrollSpeed = Math.max(1, Math.min(10, scrollSpeed + delta));
-  elements['speed-value'].value = scrollSpeed;
-  elements['speed-down'].disabled = scrollSpeed === 1;
-  elements['speed-up'].disabled = scrollSpeed === 10;
-}
-elements['speed-down'].onclick = () => changeSpeed(-1);
-elements['speed-up'].onclick = () => changeSpeed(1);
-elements.scroll.addEventListener('click', () => {
-  if (frameId) {
-    pauseScroll();
-  } else if (window.scrollY < document.documentElement.scrollHeight - window.innerHeight - 1) {
-    scrollPosition = window.scrollY;
-    elements.scroll.textContent = 'Pause';
-    frameId = requestAnimationFrame(scrollFrame);
-  }
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pauseScroll();
-});
-
 function youtubeSearchUrlForSong(song) {
   return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(song.title + ' ' + songCredit(song));
 }
@@ -822,6 +816,7 @@ elements['youtube-link'].addEventListener('click', event => {
 elements['youtube-load'].onclick = () => {
   const videoId = youtubeVideoId(currentSong?.youtubeUrl);
   if (!videoId || !navigator.onLine || elements.song.hidden) return;
+  songAudio.pause();
   const section = elements['song-youtube'];
   if (section.hidden) {
     const iframe = element('iframe');

@@ -2,6 +2,29 @@
 
 const catalogRoot = new URL('.', document.baseURI);
 let latestUpload;
+const localChordServer = ['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol === 'http:';
+async function chordRequest(route, data, signal) {
+  const launch = 'Start the app with Start-Guitar-Songs.bat or serve.py for online chord imports.';
+  if (!localChordServer) throw new Error(launch);
+  let response;
+  try {
+    response = await fetch('api/chords/' + route, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Songbook': 'chords'},
+      cache: 'no-store', redirect: 'error', signal, body: JSON.stringify(data)
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error('Cannot reach the local server. ' + launch);
+  }
+  if (!response.headers.get('content-type')?.includes('application/json')) throw new Error(launch);
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error || 'Online search failed.'), {blocked:result.blocked});
+  return result;
+}
+
+function songPair(song) {
+  return JSON.stringify([songIdentity(song.artist), songIdentity(song.title)]);
+}
 const editsDatabase = new Promise((resolve, reject) => {
   const request = indexedDB.open('guitar-songs:' + catalogRoot.pathname, 2);
   request.onupgradeneeded = event => {
@@ -28,6 +51,8 @@ function writeDatabaseSongs(songs, upload) { return saveChanges(songs, upload); 
 function deleteDatabaseSong(id) { return saveChanges([{id, deleted: true}]); }
 
 async function loadBrowserCatalog() {
+  // The optional server stores originals. Device edits and deletions always win.
+  const online = localChordServer ? chordRequest('catalog', {}, AbortSignal.timeout?.(8000)).catch(() => null) : null;
   const songs = new Map();
   for (const group of ['A', 'B']) {
     const folder = 'backend/default-songs/set-' + group.toLowerCase() + '/';
@@ -64,6 +89,22 @@ async function loadBrowserCatalog() {
   for (const song of changes) {
     if (song.deleted) songs.delete(song.id);
     else songs.set(song.id, {...song, defaultSet: songs.get(song.id)?.defaultSet});
+  }
+  const snapshot = await online;
+  if (snapshot?.songs?.length) {
+    const seen = new Set([...songs.values()].map(songPair));
+    const changed = new Set(changes.map(s => s.id));
+    const additions = [];
+    for (const song of snapshot.songs) {
+      if (changed.has(song.id) || songs.has(song.id) || seen.has(songPair(song))) continue;
+      songs.set(song.id, song);
+      seen.add(songPair(song));
+      additions.push(song);
+    }
+    if (additions.length) {
+      try { await writeDatabaseSongs(additions); }
+      catch { console.warn('Online songs could not be cached for offline use.'); }
+    }
   }
   return [...songs.values()];
 }
