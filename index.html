@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#121212">
-  <title>Guitar Songs Beta 3.4</title>
+  <title>Guitar Songs Beta 3.4.2</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="appearance.js"></script>
@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="study.css">
   <link rel="stylesheet" href="glass.css">
   <link rel="stylesheet" href="finder.css">
+  <script defer src="page-chords.js"></script>
   <script defer src="finder.js"></script>
   <script defer src="offline.js"></script>
 </head>
@@ -426,6 +427,12 @@
       <button type="button" id="finder-cancel" hidden>Stop</button>
     </div>
     <progress id="finder-progress" hidden></progress>
+    <div id="finder-web" hidden>
+      <span>Search other sites</span>
+      <a id="finder-gte" target="_blank" rel="noopener noreferrer">GuitarTabsExplorer ↗</a>
+      <a id="finder-ug" target="_blank" rel="noopener noreferrer">Ultimate Guitar ↗</a>
+      <button id="finder-paste" type="button">Paste chords</button>
+    </div>
     <div id="artist-choices" hidden></div>
     <div id="bulk-actions" hidden>
       <label><input id="mark-all" type="checkbox"> Select all</label>
@@ -494,6 +501,7 @@
   <dialog id="audio-dialog" class="app-dialog" aria-labelledby="audio-heading">
     <div class="dialog-head"><h2 id="audio-heading">Offline audio</h2><form method="dialog"><button type="submit" aria-label="Close audio">×</button></form></div>
     <div id="audio-song"></div>
+    <p id="audio-status" role="status" hidden></p>
     <div id="audio-local" hidden>
       <strong id="recording-name"></strong>
       <div class="audio-links"><a download id="audio-export">Save a copy</a><button type="button" id="audio-remove">Remove from app</button></div>
@@ -505,13 +513,32 @@
       <button type="button" id="unlink-folder" hidden>Disconnect folder</button>
     </div>
     <p id="folder-status" class="muted" hidden></p>
-    <p id="audio-status" role="status" hidden></p>
-    <h3>YouTube previews</h3>
+    <h3>Download MP3 for local play</h3>
+    <form id="mp3-form">
+      <input type="search" id="mp3-query" aria-label="Song title or direct MP3 link" required maxlength="4096" placeholder="Song title or https://…/track.mp3">
+      <button class="accent" id="mp3-submit">Search</button>
+    </form>
+    <p class="muted audio-terms" id="mp3-guide">Search Internet Archive by title, or paste a direct HTTPS link to an MP3 you can save.</p>
+    <p id="mp3-message" role="status" hidden></p>
+    <a id="mp3-open" target="_blank" rel="noopener noreferrer" hidden>Open original file ↗</a>
+    <ul id="mp3-matches"></ul>
+    <h3 id="yt-heading">YouTube previews</h3>
     <form id="recording-search">
       <input id="audio-query" aria-label="Song, artist or YouTube link" placeholder="Song, artist or YouTube link" type="search" maxlength="200" required>
       <button type="submit">Search</button>
     </form>
     <div class="search-note"><span id="audio-hint" role="status"></span><a id="audio-external" target="_blank" rel="noopener noreferrer">Open YouTube ↗</a></div>
+    <details id="audio-host" hidden>
+      <summary>Connect a YouTube conversion service</summary>
+      <p>Use only your own hosted Guitar Songs service. The token stays in this tab until reload.</p>
+      <form id="host-form" autocomplete="off">
+        <input id="host-url" type="url" required placeholder="https://your-service.example" aria-label="Your service URL">
+        <input id="host-key" type="password" required autocomplete="off" placeholder="Private access token" aria-label="Private access token">
+        <button id="host-connect" type="submit">Connect</button>
+      </form>
+      <button id="host-disconnect" type="button" hidden>Disconnect</button>
+      <p id="host-info" role="status" hidden></p>
+    </details>
     <p class="muted audio-terms">Only download recordings you have permission to save. A new recording replaces this song’s saved copy.</p>
     <div id="audio-preview" hidden></div>
     <ul id="audio-results" aria-label="YouTube recordings"></ul>
@@ -625,7 +652,7 @@
       <h3>Find chords online</h3>
       <p>When a local search has no matches, tap <strong>Find chords online</strong>. You can also tap the globe beside the search field. Choose <strong>Preview</strong>, check the sheet and tap <strong>Add to songbook</strong>. If you don’t know the original key, leave it blank. Transposing then shows the change in semitones.</p>
       <p>For a collection, open <strong>Settings → Add songs by artist</strong>. Search for a band or artist. Select individual titles or use <strong>Add all</strong>. Existing songs are skipped. Stop keeps songs already saved. You can retry unavailable charts later.</p>
-      <p>New online imports require an internet connection and the included local server. Run <strong>Start-Guitar-Songs.bat</strong> or <strong>py serve.py</strong>. Sources may limit access. Only import sheets you have permission to use.</p>
+      <p>On GitHub Pages, <strong>Preview</strong> loads a chart from the online collection. Chords appear in order above the lyrics. If a title is missing, open a chord site from the results, then return and use <strong>Paste chords</strong>. Web imports are saved in this browser. Back them up with Download Excel. The desktop server uses its original sources. Only import sheets you have permission to use.</p>
       <h3>Read, transpose, and print</h3>
       <p>Use <strong>−</strong> or <strong>+</strong> next to the key to transpose. The curved arrow restores the original key. Use the lines icon for lyrics only and the printer to print. On small screens, tap <strong>•••</strong> for these tools.</p>
       <p><svg aria-hidden="true"><use href="#icon-zoom-out"/></svg> and <svg aria-hidden="true"><use href="#icon-zoom-in"/></svg> resize the sheet. Tap the percentage to return to 100%. <svg aria-hidden="true"><use href="#icon-fit"/></svg> <strong>Fit</strong> arranges the song in columns, read top to bottom and then left to right. Tap it again or press Escape to exit.</p>
@@ -633,7 +660,7 @@
       <p>Use <strong>Settings → Auto-scroll</strong> or the sliders beside the speed. <strong>Continuous Scroll</strong> moves smoothly at speeds 1–10. <strong>Song Section Scroll</strong> holds each section for 5 seconds by default. Enter 1–600 seconds and use <strong>Set times for this song</strong> to give individual verses or choruses different times. Leave an entry blank to use the default.</p>
       <p>Tap <strong>Auto-scroll</strong> or <strong>Sections</strong> to start. In section mode, − and + adjust the highlighted section while it is active. Each screen of a long section gets the same time. Use headings like <code>{Intro}</code>, <code>[Verse 1]</code> and <code>{Chorus}</code> on separate lines for precise jumps. The timers run independently of audio playback.</p>
       <h3>Save and play a recording</h3>
-      <p>Tap <svg aria-hidden="true"><use href="#icon-download"/></svg> <strong>Download MP3</strong>. With the local audio server, tap a thumbnail to preview a YouTube result, or enter a specific video link. Choose <strong>Download MP3</strong> beside an authorized recording and keep the panel open while it saves. Some videos may be unavailable.</p>
+      <p>Tap <svg aria-hidden="true"><use href="#icon-download"/></svg> <strong>Download MP3</strong>. Search Internet Archive, choose <strong>Show files</strong> and download a permitted MP3. You can also paste a direct HTTPS MP3 link into the first field. After saving, close the panel and tap <strong>Play local</strong>. YouTube links are for preview unless you connect a conversion service or use the local audio server. With either service, tap a thumbnail to preview a YouTube result, or enter a specific video link. Choose <strong>Download MP3</strong> beside an authorized recording and keep the panel open while it saves. Some videos may be unavailable.</p>
       <p>On any host, use <strong>Choose audio file</strong> to import a playable file. Where available, <strong>Connect music folder</strong> can find files named <code>Artist - Title.mp3</code>. Reconnect if the browser needs permission.</p>
       <p>Close the panel and tap <strong>Play local</strong>. Tap the download icon next to playback to replace, remove or export a copy. Clearing site data also clears offline audio. Use <strong>Save a copy</strong> to keep a separate file.</p>
       <h3>Read guitar chord diagrams</h3>

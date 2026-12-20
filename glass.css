@@ -328,3 +328,18 @@
     .controls * {transition:none!important}
   }
 }
+@media screen {
+  #mp3-form {display:flex;gap:8px}
+  #mp3-query,#host-form input {min-width:0;flex:1;background:var(--soft);border:1px solid var(--fine);padding:10px 12px;color:var(--ink);border-radius:12px;font:inherit}
+  #mp3-matches {padding:0;list-style:none;max-height:36vh;overflow:auto}
+  #mp3-matches li {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--fine)}
+  #mp3-matches div {min-width:0;overflow-wrap:anywhere;font-size:.9rem}
+  #mp3-matches small {display:block;margin:3px 0}
+  #mp3-matches button,#mp3-submit {flex:none;padding:9px 11px;font-size:.84rem}
+  #mp3-message,#audio-host,#mp3-open {font-size:.84rem;line-height:1.45}
+  #audio-host summary {cursor:pointer;color:var(--accent);padding-block:8px}
+  #host-form {display:grid;gap:8px}
+  #host-form input {width:100%;font-size:16px}
+  #audio-dialog #audio-status {overflow-wrap:anywhere}
+}
+@media screen { #recording-name { overflow-wrap:anywhere } }

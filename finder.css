@@ -79,3 +79,16 @@
     #song .control-row #key {font-size:.8rem}
   }
 }
+@media screen {
+  #finder-web {display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;
+    margin:0 0 14px;font-size:.83rem;color:var(--muted)}
+  #finder-web a {color:var(--accent);font-weight:550;text-underline-offset:3px;padding:8px 0}
+  #finder-paste {margin-left:auto;min-height:36px;padding:7px 12px;font-size:.83rem;
+    background:var(--soft);border:1px solid var(--fine)}
+  @media(max-width:600px) {
+    #finder-web {display:grid;grid-template-columns:1fr auto;gap:0 10px}
+    #finder-web span {display:none}
+    #finder-web a {grid-column:1}
+    #finder-paste {grid-area:1/2/3/3;min-height:42px}
+  }
+}

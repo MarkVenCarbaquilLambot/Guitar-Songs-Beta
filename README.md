@@ -1,4 +1,14 @@
-# Guitar Songs Beta 3.4
+# Guitar Songs Beta 3.4.2
+
+## Update an existing GitHub Pages site
+
+1. Extract the update ZIP. Open the folder in your repository that already contains the app’s `index.html`. Upload the extracted files there, preserving the `backend/online-index/` folder. Merge folders and replace the matching files. Leave your default songs, artwork and downloads in place. Keep `.nojekyll` in the publishing root.
+2. Commit all changes together, including `sw.js`. Wait for the Pages deployment to finish. Visit the same site address online and let the offline copy update. If the previous version still appears, close the app tabs and reopen the page or use **Ctrl+F5**. Avoid clearing site data because it contains your songs and set lists.
+3. Check for **3.4.2** in the browser tab title. Open a song and tap **Download MP3**. The new **Download MP3 for local play** field appears above the YouTube controls. Follow [Recordings and offline playback](#recordings-and-offline-playback) below.
+
+The 3.4.2 update ZIP is for an existing 3.4.1 installation. The full ZIP also includes the older 3.4.1 chord search update and the default song catalog.
+
+For a fresh repository use the complete ZIP and follow [GitHub Pages](#github-pages) below. The Windows steps are only for running the separate desktop version.
 
 ## Start on Windows
 
@@ -25,7 +35,19 @@ python3 -m venv "$HOME/.guitar-songs-audio"
 4. Keep the window open during a batch. Songs are saved in groups of five and at completion. **Stop** cancels pending work and retains committed songs. You can search again and retry unavailable charts.
 5. For a spreadsheet of individual finds, use **Settings → Download Excel → Recently imported songs (online search)**. It includes all retained songs from **Find chords online** in newest-first order, with no time cutoff. It excludes artist batches, manual entries and Excel uploads. Downloading leaves the history intact. Use **All Sets** for a broader backup that includes artist batches and set lists.
 
-**Requirements.** Use the supplied local server and an internet connection for new searches and imports. No API key or extra Python packages are required for chord search. GitHub Pages and basic static servers cannot run the importer. The server sends the requested title or artist to GuitarTabsExplorer and Ultimate Guitar. Results depend on public pages that the providers make available. Pages can be incomplete, blocked or unavailable. The app skips unreadable charts. Only import sheets you have permission to use.
+### Online search on GitHub Pages
+
+Use the globe in the Songbook or open **Settings → Add songs by artist**. The site runs without a launcher, Python installation or API key. Internet access is required for new searches and previews.
+
+The browser searches an artist and title index for [Chords & Lyrics by jammai](https://huggingface.co/datasets/jammai/chords_and_lyrics) on Hugging Face. The index contains names and row positions from revision `1044afa7`. Each preview or artist batch reads the corresponding rows through the [Dataset Viewer](https://huggingface.co/docs/dataset-viewer/rows). The browser checks each result against the indexed title and artist before importing. No chord sheets from that collection are included in the index. The app converts chord symbols to guitar notation and keeps them above the corresponding lyric lines. Exact syllable positions and the original key may be unavailable. Review the sheet before saving.
+
+Coverage varies, particularly for newer releases. If a song is missing or the chart service is busy, tap **GuitarTabsExplorer** or **Ultimate Guitar** to search in a separate tab. Return to the app and choose **Paste chords**. Paste a sheet you have permission to use into the empty field. The app formats plain chord rows automatically. Check the title and artist, then tap **Add to songbook**.
+
+Search text stays in the browser until you open a search link. Previewing or importing requests row numbers from Hugging Face. The web version saves songs in this browser’s IndexedDB for the current site address. Other visitors do not get your additions. Use **Download Excel** to back up your songs before switching browsers, moving to another URL or clearing site data.
+
+### Online search on the local Python server
+
+The included server sends the requested title or artist to GuitarTabsExplorer and Ultimate Guitar. Results depend on the public pages available from each provider. Only import sheets you have permission to use.
 
 **Storage.** The local Python server stores original online imports in `%LOCALAPPDATA%\GuitarSongs\online-chords.sqlite3` on Windows. On other systems the location is `$XDG_DATA_HOME/GuitarSongs` or `~/.local/share/GuitarSongs`. Back up that database with the server stopped to retain import history when moving computers. A new browser profile on this server picks up the originals. The app also caches imports in the current browser for offline use. Subsequent edits, deletions, set lists and settings are specific to that browser profile and address. Export your edited songs to Excel before clearing browser data. The bundled sets stay unchanged.
 
@@ -46,15 +68,30 @@ The app saves a semitone offset for each song in each list. This works even if t
 
 ## Recordings and offline playback
 
-Open a song and tap **Download MP3** (the MP3 arrow on small screens). The local server searches YouTube by song title and artist when you open this panel. Up to eight results show the title, channel, preview and duration when available. Tap a thumbnail to preview or the title to open YouTube. You can edit the query or paste a direct YouTube video link.
+Open a song and tap **Download MP3** (the MP3 arrow on small screens). Use the manage button if a recording already exists.
+
+### On GitHub Pages
+
+1. In **Download MP3 for local play**, search for the title on Internet Archive, then check the artist and the license on the result. Results can include other artists, covers or spoken audio. Select **Show files**. Tap a file name to listen in a separate tab, or **Download MP3** to save a permitted recording to this song. Some songs have no matching files.
+2. Alternatively, paste a direct HTTPS link to an MP3 up to 128 MB into the same field and press **Download**. This requires a public file whose host permits cross-origin browser access. If the host blocks the download, open the original file, save a permitted copy to your device and use **Choose audio file**.
+3. After **Saved offline** appears, close the panel and tap **Play local**. To also save a file in Downloads, open the recording manager and select **Save a copy**. A successful import replaces the previous in-app copy for that song. Keep separate backups.
+4. To test, wait for the app's offline preparation to finish. Disconnect from the network and open the same song in the same browser and at the same address.
+
+**YouTube** supports video previews on the static site. A YouTube watch URL is a web page. Converting the audio requires a separate service. For private YouTube search and conversion from the GitHub Pages app, follow the [optional hosting instructions](backend/AUDIO-SETUP.md). The ZIP includes the service code. No hosted converter or access token is bundled.
+
+**Privacy** Internet Archive receives title searches and file requests. The direct MP3 host receives requests for its files. The optional converter receives search terms and video IDs. Local playback uses browser storage.
+
+### With the desktop server or a connected private service
+
+The server searches YouTube by song title and artist when you open this panel. Up to eight results show the title, channel, preview and duration when available. Tap a thumbnail to preview or the title to open YouTube. You can edit the query or paste a direct YouTube video link.
 
 Choose **Download MP3** next to a recording you have permission to save. Keep the panel open while the server retrieves and converts it. Each song holds one recording. After a successful save, close the panel and use **Play local**, pause and seek. Tap the adjacent download icon to manage the recording, **Save a copy** as a separate file or remove the app's copy. Original files on your device stay in place.
 
 - On any host you can use **Choose audio file** with an existing MP3, WAV or another playable audio file up to 128 MB. The browser checks the file before replacing a previous recording. Imported files keep their original format.
 - On desktop browsers that provide **Connect music folder**, choose a directory containing tracks named `Artist - Title.mp3` or `Title - Artist.mp3`. This read-only lookup checks the selected directory itself when a song opens. An in-app copy takes priority. Allow access again if the browser asks. Folder files remain in that folder and must stay accessible.
 - **Storage** uses IndexedDB in the current browser and site. Clearing site data or losing browser storage can remove these recordings. They are separate from song workbooks and set list exports. Keep a separate copy of important files.
-- **Internet access** is needed for search, video previews and new downloads. The audio tools run on the same computer as the browser and use yt-dlp, Deno and FFmpeg. The server accepts a single video ID and limits retrieval to 30 minutes and 96 MB of source media. Private, unavailable or blocked videos may fail. If YouTube declines a request, try another permitted recording or use **Choose audio file**. If a preview is blocked, the result title opens the video on YouTube.
-- **Static hosting** such as GitHub Pages has no Python process. It supports manual video-link previews, file import, offline playback, zoom and scrolling. Automatic YouTube results and MP3 conversion need the included local server and audio tools.
+- **Internet access** is needed for search, video previews and new downloads. The audio tools run on the selected server and use yt-dlp, Deno and FFmpeg. The server accepts a single video ID and limits retrieval to 30 minutes and 96 MB of source media. Private, unavailable or blocked videos may fail. If YouTube declines a request, try another permitted recording or use **Choose audio file**. If a preview is blocked, the result title opens the video on YouTube.
+
 
 
 ## Set lists and appearance

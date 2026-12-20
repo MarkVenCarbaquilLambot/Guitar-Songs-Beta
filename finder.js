@@ -16,6 +16,41 @@ const onlineFinder = (() => {
     return b;
   };
 
+  function webOptions() {
+    const term = query.value.trim();
+    e['finder-web'].hidden = localChordServer || !term;
+    if (e['finder-web'].hidden) return;
+    const ug = artistMode ? {search_type:'band',value:term} : {title:term,page:1,type:300};
+    e['finder-gte'].href = 'https://www.guitartabsexplorer.com/search?' + new URLSearchParams({search:term});
+    e['finder-ug'].href = 'https://www.ultimate-guitar.com/search.php?' + new URLSearchParams(ug);
+  }
+  query.addEventListener('input',webOptions);
+  e['finder-paste'].onclick = () => {
+    if (job || localChordServer) return;
+    const term = query.value.trim();
+    const artist = artistMode ? term : editor.open ? editorArtist.value : '';
+    if (editor.open) editor.close();
+    openSongEditor(undefined,{artist, title:artistMode ? '' : term, sheet:'', source:'Pasted chart',
+      sourceUrl:'', origin:artistMode ? 'artist' : 'search', paste:true});
+    e['song-editor-title'].textContent = 'Paste chords';
+    e['editor-source-info'].textContent = 'Paste the sheet below and check the artist and title. Plain chord lines are formatted automatically.';
+    editorSheet.focus();
+  };
+  editorSheet.addEventListener('paste', event => {
+    if (!editorImport?.paste || !event.clipboardData || editorSheet.value) return;
+    const text = event.clipboardData.getData('text/plain');
+    const sheet = pageChords.formatPaste(text);
+    if (sheet.length > editorSheet.maxLength) {
+      event.preventDefault();
+      editorStatus.hidden = false;
+      editorStatus.textContent = 'Paste a shorter sheet (up to 32,767 characters).';
+      return;
+    }
+    event.preventDefault();
+    editorSheet.value = sheet;
+    editorStatus.hidden = true;
+  });
+
   function toolbar() {
     const open = pending();
     const checked = open.filter(row => row.checked).length;
@@ -30,7 +65,7 @@ const onlineFinder = (() => {
   function busy(value) {
     dialog.classList.toggle('finding',value);
     e['finder-cancel'].hidden = !value;
-    query.disabled = e['finder-submit'].disabled = value;
+    query.disabled = e['finder-submit'].disabled = e['finder-paste'].disabled = value;
     results.inert = choices.inert = value;
     progress.hidden = !value;
     progress.removeAttribute('value');
@@ -116,6 +151,7 @@ const onlineFinder = (() => {
     dialog.scrollTop = 0;
     selectedArtistName = artist.artist;
     query.value = artist.artist;
+    webOptions();
     rows = [];
     results.replaceChildren();
     for (const btn of choices.children) btn.setAttribute('aria-pressed',String(btn.textContent === selectedArtistName));
@@ -151,16 +187,22 @@ const onlineFinder = (() => {
     if (!term) return;
     reset();
     dialog.scrollTop = 0;
+    webOptions();
     status.textContent = artistMode ? 'Finding artists…' : 'Looking for chord sheets…';
     if (!await catalogReady) throw new Error('Wait for the local songbook to load and try again.');
     signal.throwIfAborted();
+    webOptions();
+    if (!navigator.onLine) throw new Error('Go online to search for chords. Saved songs still work offline.');
     const response = await chordRequest('search',{kind:artistMode ? 'artist' : 'song', query:term},signal);
     signal.throwIfAborted();
     existing = new Map(catalog.songs.map(song => [identity(song),song]));
     const items = group(response.results,artistMode);
-    const warning = response.unavailable?.length ? ' Unavailable · ' + response.unavailable.join(', ') + '.' : '';
+    const warning = response.limited ? ' Showing the closest matches. Narrow your search for more.' :
+      response.unavailable?.length ? ' Unavailable · ' + response.unavailable.join(', ') + '.' : '';
     if (!items.length) {
-      status.textContent = (artistMode ? 'No artist found. Try a shorter name.' : 'No chord matches. Try the song title without the artist.') + warning;
+      status.textContent = localChordServer
+        ? (artistMode ? 'No artist found. Try a shorter name.' : 'No chord matches. Try the song title without the artist.') + warning
+        : 'No match in this collection. Try a shorter name or open one of the sites below and paste a chart here.';
       return;
     }
     if (artistMode) {
@@ -227,6 +269,23 @@ const onlineFinder = (() => {
   }
 
   async function save(songs, origin) {
+    if (!localChordServer) {
+      // On a static site IndexedDB is the only copy. Only report success after commit.
+      const importedAt = Date.now();
+      const records = songs.map(song => ({additionalArtists:[],youtubeUrl:'',...song,importOrigin:origin,importedAt}));
+      const ids = new Set(records.map(song => song.id));
+      if (ids.size !== records.length || catalog.songs.some(song => ids.has(song.id))) {
+        throw new Error('An existing song uses this ID. Search again before adding it.');
+      }
+      try { await persistSongs(records); }
+      catch (error) {
+        if (error.name !== 'QuotaExceededError') throw error;
+        throw new Error('Browser storage is full. Free some space and try saving again.');
+      }
+      showCatalogStatus();
+      renderSongSearch();
+      return {songs:records,added:records.length};
+    }
     const result = await chordRequest('save', {songs, origin});
     try { await persistSongs(result.songs); }
     catch {
@@ -243,6 +302,7 @@ const onlineFinder = (() => {
   async function importBatch(includeAll,signal) {
     const wanted = pending().filter(row => includeAll || row.checked);
     if (!wanted.length) return;
+    if (!localChordServer) pageChords.batch(wanted,signal);
     dialog.scrollTop = 0;
     const blocked = new Set();
     let saved = 0, failed = 0, warning = false;
@@ -277,7 +337,8 @@ const onlineFinder = (() => {
           const record = await readRow(row,signal,blocked);
           const name = songIdentity(record.artist);
           if (!artistIds.has(name)) artistIds.set(name,await workbookId(name));
-          const id = await workbookId(name,songIdentity(record.title));
+          let id = await workbookId(name,songIdentity(record.title));
+          if (!localChordServer && catalog.songs.some(song => song.id === id)) id = crypto.randomUUID();
           const song = {...record,artistId:artistIds.get(name),id};
           batch.push({song,row});
           row.note.textContent = 'Ready to save';
@@ -290,7 +351,7 @@ const onlineFinder = (() => {
         }
         if (batch.length === 5) await flush();
         progress.value = index + 1;
-        if (index < wanted.length - 1) await new Promise(resolve => setTimeout(resolve,180));
+        if (localChordServer && index < wanted.length - 1) await new Promise(resolve => setTimeout(resolve,180));
       }
       await flush();
     } finally {
@@ -311,6 +372,7 @@ const onlineFinder = (() => {
     e['finder-title'].textContent = artistMode ? 'Add songs by artist' : 'Find chords online';
     query.placeholder = artistMode ? 'Artist or band name' : 'Song title or title and artist';
     query.value = value.trim().slice(0,160);
+    webOptions();
     status.textContent = artistMode ? 'Find an artist, then choose individual songs or add all.' : 'Search for a chord sheet and review it here.';
     dialog.showModal();
     dialog.scrollTop = 0;

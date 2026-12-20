@@ -2,10 +2,12 @@
 
 const catalogRoot = new URL('.', document.baseURI);
 let latestUpload;
-const localChordServer = ['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol === 'http:';
+const checkLocalServer = ['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol === 'http:';
+// Only use the Python routes after the startup catalog request identifies the local API.
+// A static server on localhost should behave exactly like GitHub Pages.
+let localChordServer = false;
 async function chordRequest(route, data, signal) {
-  const launch = 'Start the app with Start-Guitar-Songs.bat or serve.py for online chord imports.';
-  if (!localChordServer) throw new Error(launch);
+  if (route !== 'catalog' && !localChordServer) return pageChords.request(route, data, signal);
   let response;
   try {
     response = await fetch('api/chords/' + route, {
@@ -14,11 +16,12 @@ async function chordRequest(route, data, signal) {
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error('Cannot reach the local server. ' + launch);
+    throw new Error('The local chord service is unavailable. Reconnect and retry.');
   }
-  if (!response.headers.get('content-type')?.includes('application/json')) throw new Error(launch);
+  if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('The local chord service did not return JSON.');
   const result = await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error || 'Online search failed.'), {blocked:result.blocked});
+  if (route === 'catalog') localChordServer = Array.isArray(result.songs);
   return result;
 }
 
@@ -52,7 +55,7 @@ function deleteDatabaseSong(id) { return saveChanges([{id, deleted: true}]); }
 
 async function loadBrowserCatalog() {
   // The optional server stores originals. Device edits and deletions always win.
-  const online = localChordServer ? chordRequest('catalog', {}, AbortSignal.timeout?.(8000)).catch(() => null) : null;
+  const online = checkLocalServer ? chordRequest('catalog', {}, AbortSignal.timeout?.(8000)).catch(() => null) : null;
   const songs = new Map();
   for (const group of ['A', 'B']) {
     const folder = 'backend/default-songs/set-' + group.toLowerCase() + '/';
